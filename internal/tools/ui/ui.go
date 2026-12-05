@@ -10,6 +10,7 @@ import (
 	"math"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
@@ -40,6 +41,30 @@ func All(k *kit.Kit) []registry.Tool {
 			mcp.WithString("output", mcp.Required(), mcp.Description("Output PNG path (inside an allowed root)")),
 			mcp.WithNumber("wait_ms", mcp.Description("Milliseconds to wait after launch before capture (default 800, max 5000)"), mcp.Min(0))),
 			Handler: screenshotApp(k),
+			Meta:    registry.Meta{Module: "ui", Tier: registry.TierDangerous}},
+
+		{Def: mcp.NewTool("wait_for_text",
+			mcp.WithDescription("Poll the UI hierarchy until text appears (or timeout)."),
+			mcp.WithString("text", mcp.Required(), mcp.Description("Substring to search in UI dump")),
+			mcp.WithNumber("timeout_ms", mcp.Description("Max wait ms (default 8000, max 30000)"), mcp.Min(100)),
+			mcp.WithNumber("poll_ms", mcp.Description("Poll interval ms (default 500)"), mcp.Min(100))),
+			Handler: waitForText(k),
+			Meta:    registry.Meta{Module: "ui", Tier: registry.TierDangerous}},
+
+		{Def: mcp.NewTool("app_intent",
+			mcp.WithDescription("Start an Android activity via am start."),
+			mcp.WithString("package", mcp.Required(), mcp.Description("Package name")),
+			mcp.WithString("activity", mcp.Description("Activity class")),
+			mcp.WithString("action", mcp.Description("Intent action")),
+			mcp.WithString("data", mcp.Description("Optional data URI")),
+			mcp.WithString("extras", mcp.Description("key=value pairs comma-separated"))),
+			Handler: appIntent(k),
+			Meta:    registry.Meta{Module: "ui", Tier: registry.TierDangerous}},
+
+		{Def: mcp.NewTool("service_status",
+			mcp.WithDescription("Best-effort package running/focused status via dumpsys."),
+			mcp.WithString("package", mcp.Required(), mcp.Description("Android package name"))),
+			Handler: serviceStatus(k),
 			Meta:    registry.Meta{Module: "ui", Tier: registry.TierDangerous}},
 
 		{Def: mcp.NewTool("dump_ui",
@@ -449,6 +474,114 @@ func screenshotApp(k *kit.Kit) server.ToolHandlerFunc {
 			"bytes":   size,
 			"wait_ms": wait,
 		}), nil
+	}
+}
+
+func waitForText(k *kit.Kit) server.ToolHandlerFunc {
+	return func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		text, err := kit.RequireStr(req, "text")
+		if err != nil {
+			return kit.ResultError("%v", err), nil
+		}
+		timeoutMs := 8000
+		if m := int(math.Round(kit.NumArg(req, "timeout_ms"))); m > 0 {
+			timeoutMs = m
+		}
+		if timeoutMs > 30000 {
+			timeoutMs = 30000
+		}
+		pollMs := 500
+		if m := int(math.Round(kit.NumArg(req, "poll_ms"))); m > 0 {
+			pollMs = m
+		}
+		deadline := time.Now().Add(time.Duration(timeoutMs) * time.Millisecond)
+		dumpPath := "/sdcard/window_dump.xml"
+		attempts := 0
+		for {
+			attempts++
+			_, _ = k.Run(ctx, "uiautomator", []string{"dump", dumpPath}, 0)
+			data, err := os.ReadFile(dumpPath)
+			if err == nil && strings.Contains(string(data), text) {
+				return kit.ResultJSON(map[string]any{"found": true, "text": text, "attempts": attempts, "dump": dumpPath}), nil
+			}
+			if time.Now().After(deadline) {
+				return kit.ResultJSON(map[string]any{"found": false, "text": text, "attempts": attempts, "timeout_ms": timeoutMs}), nil
+			}
+			select {
+			case <-ctx.Done():
+				return kit.ResultError("cancelled"), nil
+			case <-time.After(time.Duration(pollMs) * time.Millisecond):
+			}
+		}
+	}
+}
+
+func appIntent(k *kit.Kit) server.ToolHandlerFunc {
+	return func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		pkg, err := kit.RequireStr(req, "package")
+		if err != nil {
+			return kit.ResultError("%v", err), nil
+		}
+		activity := kit.StrArg(req, "activity")
+		action := kit.StrArg(req, "action")
+		if action == "" {
+			action = "android.intent.action.MAIN"
+		}
+		data := kit.StrArg(req, "data")
+		extras := kit.StrArg(req, "extras")
+		args := []string{"start", "-a", action}
+		if data != "" {
+			args = append(args, "-d", data)
+		}
+		if activity != "" {
+			comp := activity
+			if strings.HasPrefix(activity, ".") {
+				comp = pkg + activity
+			} else if !strings.Contains(activity, "/") {
+				comp = pkg + "/" + activity
+			}
+			args = append(args, "-n", comp)
+		} else {
+			args = append(args, pkg)
+		}
+		if extras != "" {
+			for _, pair := range strings.Split(extras, ",") {
+				pair = strings.TrimSpace(pair)
+				if pair == "" || !strings.Contains(pair, "=") {
+					continue
+				}
+				kv := strings.SplitN(pair, "=", 2)
+				args = append(args, "--es", strings.TrimSpace(kv[0]), strings.TrimSpace(kv[1]))
+			}
+		}
+		res, err := k.Run(ctx, "am", args, 0)
+		if err != nil {
+			return kit.ResultError("%v", err), nil
+		}
+		return kit.ResultJSON(map[string]any{"package": pkg, "activity": activity, "action": action, "exit_code": res.ExitCode, "stdout": strings.TrimSpace(res.Stdout), "stderr": strings.TrimSpace(res.Stderr)}), nil
+	}
+}
+
+func serviceStatus(k *kit.Kit) server.ToolHandlerFunc {
+	return func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		pkg, err := kit.RequireStr(req, "package")
+		if err != nil {
+			return kit.ResultError("%v", err), nil
+		}
+		res, err := k.Run(ctx, "dumpsys", []string{"package", pkg}, 0)
+		out := ""
+		if err == nil {
+			out = res.Stdout
+		}
+		res2, err2 := k.Run(ctx, "dumpsys", []string{"activity", "activities"}, 0)
+		act := ""
+		if err2 == nil {
+			act = res2.Stdout
+		}
+		running := strings.Contains(act, pkg)
+		focused := strings.Contains(act, "mResumedActivity") && strings.Contains(act, pkg)
+		installed := err == nil && (strings.Contains(out, "Package ["+pkg+"]") || strings.Contains(out, "versionName"))
+		return kit.ResultJSON(map[string]any{"package": pkg, "installed": installed, "running": running, "focused": focused, "note": "Best-effort via dumpsys"}), nil
 	}
 }
 
