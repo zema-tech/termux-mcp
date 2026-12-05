@@ -7,7 +7,7 @@ import (
 )
 
 func TestAuthorizeGETRendersConsentTemplateLiterally(t *testing.T) {
-	s := New("")
+	s := &Server{clients: make(map[string]*client), codes: make(map[string]*authCode), tokens: make(map[string]*accessToken), ResourcePath: "/mcp"}
 	s.clients["test-client"] = &client{
 		ID:           "test-client",
 		Name:         "Test App",
