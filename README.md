@@ -307,14 +307,9 @@ For every available key, default value and environment override, consult **[docs
 
 This server can expose powerful capabilities on a personal device. Treat its configuration as an access-control boundary, not as a convenience setting.
 
-### Important: shell execution default
+### Shell execution default
 
-The current `config.example.yaml` and configuration reference set:
-
-- `exec.shell_allowed: true`
-- `exec.shell_allow_patterns: [".*"]`
-
-That combination allows command execution unless restricted by other configured controls. **Do not assume shell access is disabled by default.** For a least-privilege setup, explicitly set `shell_allowed: false` or replace the wildcard with narrow command patterns that you have reviewed.
+Shell execution is disabled by default (`exec.shell_allowed: false`). To enable it, set `exec.shell_allowed: true` and provide a narrow `exec.shell_allow_patterns` allowlist. Avoid `.*` and `*`, which effectively permit arbitrary commands.
 
 ### Security controls
 
