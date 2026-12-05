@@ -12,7 +12,9 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
+	"regexp"
 	"syscall"
 	"time"
 
@@ -153,6 +155,28 @@ func resolveRoot(r string) string {
 
 // Resolve cleans raw, makes it absolute, resolves existing symlinks along the
 // path, and verifies the result stays inside one of the allowed roots.
+// checkPath enforces path deny rules and read-only roots after sandbox resolution.
+func checkPath(k *kit.Kit, p string, write bool) error {
+	for _, pattern := range k.Cfg.Tools.FileDenyPatterns {
+		re, err := regexp.Compile(pattern)
+		if err != nil {
+			return fmt.Errorf("invalid file_deny_patterns expression %q: %w", pattern, err)
+		}
+		if re.MatchString(p) {
+			return fmt.Errorf("path is blocked by file_deny_patterns")
+		}
+	}
+	if write {
+		for _, root := range k.Cfg.Tools.FileReadonlyRoots {
+			rr := resolveRoot(root)
+			if p == rr || strings.HasPrefix(p, rr+string(filepath.Separator)) {
+				return fmt.Errorf("path is inside read-only root %q", rr)
+			}
+		}
+	}
+	return nil
+}
+
 func Resolve(raw string, roots []string) (string, error) {
 	if strings.TrimSpace(raw) == "" {
 		return "", fmt.Errorf("empty path")
@@ -216,18 +240,38 @@ func readFile(k *kit.Kit) server.ToolHandlerFunc {
 		if err != nil {
 			return kit.ResultError("%v", err), nil
 		}
-		data, err := os.ReadFile(p)
+		if err := checkPath(k, p, false); err != nil {
+			return kit.ResultError("%v", err), nil
+		}
+		limit := k.Cfg.Tools.MaxReadBytes
+		if limit <= 0 {
+			limit = k.Cfg.Exec.MaxOutputBytes
+		}
+		if limit <= 0 {
+			limit = 1 << 20
+		}
+		max := int64(100000)
+		if max > limit {
+			max = limit
+		}
+		if m := int64(math.Round(kit.NumArg(req, "max_chars"))); m > 0 && m < max {
+			max = m
+		}
+		f, err := os.Open(p)
 		if err != nil {
 			return kit.ResultError("read file: %v", err), nil
 		}
-		max := int64(100000)
-		if m := int64(math.Round(kit.NumArg(req, "max_chars"))); m > 0 {
-			max = m
+		data, err := io.ReadAll(io.LimitReader(f, max+1))
+		closeErr := f.Close()
+		if err != nil {
+			return kit.ResultError("read file: %v", err), nil
 		}
-		truncated := false
-		if int64(len(data)) > max {
+		if closeErr != nil {
+			return kit.ResultError("close file: %v", closeErr), nil
+		}
+		truncated := int64(len(data)) > max
+		if truncated {
 			data = data[:max]
-			truncated = true
 		}
 		return kit.ResultJSON(map[string]any{
 			"path":      p,
@@ -252,10 +296,21 @@ func writeFile(k *kit.Kit) server.ToolHandlerFunc {
 		if err != nil {
 			return kit.ResultError("%v", err), nil
 		}
+		if err := checkPath(k, p, true); err != nil {
+			return kit.ResultError("%v", err), nil
+		}
 		if int64(len(content)) > k.Cfg.Exec.MaxOutputBytes {
 			return kit.ResultError("content too large (%d bytes, cap %d)", len(content), k.Cfg.Exec.MaxOutputBytes), nil
 		}
-		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+		mode := os.FileMode(0o600)
+		if configured := k.Cfg.Tools.WriteFileMode; configured != "" {
+			n, err := strconv.ParseUint(strings.TrimPrefix(configured, "0"), 8, 32)
+			if err != nil {
+				return kit.ResultError("invalid tools.write_file_mode %q: %v", configured, err), nil
+			}
+			mode = os.FileMode(n)
+		}
+		if err := os.WriteFile(p, []byte(content), mode); err != nil {
 			return kit.ResultError("write file: %v", err), nil
 		}
 		return kit.ResultJSON(map[string]any{"path": p, "bytes_written": len(content)}), nil
@@ -274,6 +329,9 @@ func downloadFile(k *kit.Kit) server.ToolHandlerFunc {
 		}
 		p, err := Resolve(out, Roots(&k.Cfg.Tools))
 		if err != nil {
+			return kit.ResultError("%v", err), nil
+		}
+		if err := checkPath(k, p, true); err != nil {
 			return kit.ResultError("%v", err), nil
 		}
 		args := []string{"-o", p}
@@ -456,6 +514,12 @@ func moveFile(k *kit.Kit) server.ToolHandlerFunc {
 		if err != nil {
 			return kit.ResultError("%v", err), nil
 		}
+		if err := checkPath(k, src, true); err != nil {
+			return kit.ResultError("%v", err), nil
+		}
+		if err := checkPath(k, dst, true); err != nil {
+			return kit.ResultError("%v", err), nil
+		}
 		if err := os.Rename(src, dst); err != nil {
 			if errors.Is(err, syscall.EXDEV) {
 				if cerr := copyThenRemove(src, dst); cerr != nil {
@@ -507,6 +571,9 @@ func deleteFile(k *kit.Kit) server.ToolHandlerFunc {
 		roots := Roots(&k.Cfg.Tools)
 		p, err := Resolve(raw, roots)
 		if err != nil {
+			return kit.ResultError("%v", err), nil
+		}
+		if err := checkPath(k, p, true); err != nil {
 			return kit.ResultError("%v", err), nil
 		}
 		for _, r := range roots {
