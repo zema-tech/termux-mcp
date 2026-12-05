@@ -153,8 +153,6 @@ func resolveRoot(r string) string {
 	return filepath.Clean(rr)
 }
 
-// Resolve cleans raw, makes it absolute, resolves existing symlinks along the
-// path, and verifies the result stays inside one of the allowed roots.
 // checkPath enforces path deny rules and read-only roots after sandbox resolution.
 func checkPath(k *kit.Kit, p string, write bool) error {
 	for _, pattern := range k.Cfg.Tools.FileDenyPatterns {
@@ -177,6 +175,8 @@ func checkPath(k *kit.Kit, p string, write bool) error {
 	return nil
 }
 
+// Resolve cleans raw, makes it absolute, resolves existing symlinks along the
+// path, and verifies the result stays inside one of the allowed roots.
 func Resolve(raw string, roots []string) (string, error) {
 	if strings.TrimSpace(raw) == "" {
 		return "", fmt.Errorf("empty path")
