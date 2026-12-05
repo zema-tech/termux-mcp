@@ -15,6 +15,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"html"
+	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -316,18 +317,17 @@ func (s *Server) authorizeGET(w http.ResponseWriter, r *http.Request) {
 		logoBlock = fmt.Sprintf(`<img class="app-logo" src="%s" alt="" width="56" height="56" referrerpolicy="no-referrer">`, html.EscapeString(c.LogoURI))
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	fmt.Fprintf(w, consentHTML,
-		logoBlock,
-		html.EscapeString(name),
-		html.EscapeString(name),
-		html.EscapeString(clientID),
-		html.EscapeString(redirectURI),
-		html.EscapeString(state),
-		html.EscapeString(challenge),
-		html.EscapeString(method),
-		html.EscapeString(scope),
-		html.EscapeString(name),
-	)
+	page := strings.NewReplacer(
+		"{{LOGO_BLOCK}}", logoBlock,
+		"{{APP_NAME}}", html.EscapeString(name),
+		"{{CLIENT_ID}}", html.EscapeString(clientID),
+		"{{REDIRECT_URI}}", html.EscapeString(redirectURI),
+		"{{STATE}}", html.EscapeString(state),
+		"{{CODE_CHALLENGE}}", html.EscapeString(challenge),
+		"{{CODE_CHALLENGE_METHOD}}", html.EscapeString(method),
+		"{{SCOPE}}", html.EscapeString(scope),
+	).Replace(consentHTML)
+	_, _ = io.WriteString(w, page)
 }
 
 func (s *Server) authorizePOST(w http.ResponseWriter, r *http.Request) {
