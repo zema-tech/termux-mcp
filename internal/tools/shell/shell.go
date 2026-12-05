@@ -42,36 +42,36 @@ func execute(k *kit.Kit) server.ToolHandlerFunc {
 		if !k.Cfg.Exec.ShellAllowed {
 			return kit.ResultError("shell tool is disabled: set exec.shell_allowed=true with allow patterns in config.yaml"), nil
 		}
-		if denied, pat := matchAny(cmd, k.Cfg.Exec.ShellDenyPatterns); denied {
-			return kit.ResultError("command denied by shell_deny_patterns (%s)", pat), nil
+		if !Allowed(cmd, &k.Cfg.Exec) {
+			return kit.ResultError("command rejected by shell allow/deny policy"), nil
 		}
-		if allowed, _ := matchAny(cmd, k.Cfg.Exec.ShellAllowPatterns); !allowed {
-			return kit.ResultError("command not matched by shell_allow_patterns"), nil
-		}
-		workdir := kit.StrArg(req, "workdir")
-		id, err := k.Tasks.Start(ctx, cmd, workdir)
+		info, err := k.Tasks.Start(cmd, kit.StrArg(req, "workdir"))
 		if err != nil {
-			return kit.ResultError("start task: %v", err), nil
+			return kit.ResultError("%v", err), nil
 		}
-		return kit.ResultJSON(map[string]any{"task_id": id, "command": cmd}), nil
+		return kit.ResultJSON(info), nil
 	}
 }
 
-func matchAny(cmd string, patterns []string) (bool, string) {
-	for _, p := range patterns {
-		if p == "" {
-			continue
-		}
-		re, err := regexp.Compile(p)
-		if err != nil {
-			continue
-		}
-		if re.MatchString(cmd) {
-			return true, p
+// Allowed applies the allow/deny regex policy. With no allow patterns the
+// command is rejected (allowlist-only), unless "*" allows everything.
+// Exported so other modules can apply the exact same shell policy.
+func Allowed(cmd string, ec *config.ExecConfig) bool {
+	for _, d := range ec.ShellDenyPatterns {
+		if ok, _ := regexp.MatchString(d, cmd); ok {
+			return false
 		}
 	}
-	return false, ""
+	if len(ec.ShellAllowPatterns) == 0 {
+		return false
+	}
+	for _, a := range ec.ShellAllowPatterns {
+		if a == "*" {
+			return true
+		}
+		if ok, _ := regexp.MatchString(a, cmd); ok {
+			return true
+		}
+	}
+	return false
 }
-
-// Ensure config package is referenced for docs/linkers.
-var _ = config.Default
