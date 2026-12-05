@@ -81,7 +81,7 @@ The server groups its tools into nine modules. Availability depends on the confi
 
 - Modules **B, C and E** require `tools.enable_sensitive: true`.
 - Modules **F and I** require `tools.enable_dangerous: true` and applicable allow/deny rules.
-- Shell execution is controlled separately through `exec.shell_allowed`, `exec.shell_allow_patterns` and `exec.shell_deny_patterns`. See the security warning below: the shipped configuration currently enables it with a wildcard allow pattern by default.
+- Shell execution is controlled separately through `exec.shell_allowed`, `exec.shell_allow_patterns` and `exec.shell_deny_patterns`. It is disabled by default and should be enabled only with a narrow, reviewed allowlist.
 
 ### Recent tools (batch 1)
 
