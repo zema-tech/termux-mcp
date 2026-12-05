@@ -1,0 +1,9 @@
+server:
+  mode: stdio
+tools:
+  enable_sensitive: false
+  enable_dangerous: false
+exec:
+  shell_allowed: false
+audit:
+  enabled: true
