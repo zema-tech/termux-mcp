@@ -20,7 +20,7 @@
 | OAuth | PKCE S256, dynamic client registration, consent page, opaque tokens |
 | Tool gating | Permission tiers + per-tool allow/deny (`internal/registry`) |
 | Shell | Regex allow/deny; must be explicitly enabled (`exec.shell_allowed`) |
-| Files | Path sandbox under `tools.file_roots`, symlink resolution |
+| Files | Path sandbox under `tools.file_roots`, symlink resolution, `file_readonly_roots`, `file_deny_patterns` (regex), null-byte rejection, secure write mode (default 0600) |
 | Command safety | Timeouts (default 30s), output caps (1 MiB), retry-once JSON validation |
 | Observability | JSONL audit log with argument redaction (`internal/audit`) |
 | Secrets | Never logged; config `chmod 600`; `termux-mcp get_config` is sanitized |
@@ -55,3 +55,12 @@ Arguments named like `text`, `content`, `message`, `token`, `password`,
 Any exposed device on a public tunnel without credentials is a misconfiguration —
 the server refuses to start in that state. If you find a bug, open an issue in
 the repository.
+
+
+## File protection (Module E)
+
+- **Sandbox roots** (`tools.file_roots`): every path must resolve inside one of these.
+- **Read-only roots** (`tools.file_readonly_roots`): list/read allowed; write/move/delete refused.
+- **Deny patterns** (`tools.file_deny_patterns`): regex applied after root resolution; matching paths are rejected.
+- **Write mode** (`tools.write_file_mode`): default `0600` so new files are not world-readable.
+- **Null-byte and `..` traversal** are rejected during path resolution.

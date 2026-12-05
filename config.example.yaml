@@ -33,6 +33,15 @@ tools:
   # file sandbox roots for Module E (files). Defaults: $HOME and /sdcard
   file_roots:
     - /sdcard
+  # roots that allow only read/list (writes, moves, deletes refused)
+  file_readonly_roots: []
+  # regex patterns; any matching path is always rejected (applied after root check)
+  # examples: [".*\\.ssh/.*", ".*/\\.gnupg/.*", ".*/passwords\\.txt"]
+  file_deny_patterns: []
+  # hard cap for read_file content (0 = use exec.max_output_bytes)
+  max_read_bytes: 0
+  # octal mode for newly written files (default secure 0600)
+  write_file_mode: "0600"
 
 exec:
   default_timeout_seconds: 30
