@@ -11,10 +11,10 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
-	"regexp"
 	"syscall"
 	"time"
 
@@ -241,9 +241,6 @@ func readFile(k *kit.Kit) server.ToolHandlerFunc {
 		}
 		p, err := Resolve(raw, Roots(&k.Cfg.Tools))
 		if err != nil {
-			return kit.ResultError("%v", err), nil
-		}
-		if err := checkPath(k, p, false); err != nil {
 			return kit.ResultError("%v", err), nil
 		}
 		if err := checkPath(k, p, false); err != nil {
