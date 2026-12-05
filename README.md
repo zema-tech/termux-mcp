@@ -96,6 +96,20 @@ The server groups its tools into nine modules. Availability depends on the confi
 | `click_by_text` | UI | Dangerous | Find UI node by text and tap its center. |
 | `list_running_apps` | UI | Dangerous | List running/recent packages and foreground app. |
 | `screenshot_app` | UI | Dangerous | Bring a package to foreground and capture screenshot. |
+| `wait_for_text` | UI | Dangerous | Poll UI dump until text appears or timeout. |
+| `app_intent` | UI | Dangerous | Start activity via am start. |
+| `service_status` | UI | Dangerous | Package running/focused status. |
+| `write_file_base64` | Files | Sensitive | Write binary (base64) into sandbox. |
+| `run_script` | Shell | Safe* | Run python3/node/bash/ruby/perl under shell policy. |
+| `effective_policy` | Utility | Safe | Dump effective security policy. |
+| `audit_tail` | Utility | Safe | Read recent redacted audit entries. |
+
+\* `run_script` requires `exec.shell_allowed` and allow patterns (see `config.presets/dev.yaml`).
+
+### Config presets & multi-language clients
+
+- Presets: `config.presets/safe.yaml`, `dev.yaml`, `automation.yaml`
+- Examples: `examples/python`, `examples/typescript`, `examples/clients`
 
 ## ⚡ Installation
 

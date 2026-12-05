@@ -62,6 +62,56 @@ func (l *Logger) Log(e Entry) error {
 	return err
 }
 
+// Path returns the audit log file path (empty if disabled).
+func (l *Logger) Path() string {
+	if l == nil {
+		return ""
+	}
+	return l.path
+}
+
+// Tail reads up to maxLines of the most recent JSONL entries, optionally
+// filtered by tool name substring (case-insensitive). Newest last.
+func (l *Logger) Tail(maxLines int, toolFilter string) ([]Entry, error) {
+	if l == nil || l.closed || l.path == "" {
+		return nil, nil
+	}
+	if maxLines <= 0 {
+		maxLines = 50
+	}
+	if maxLines > 500 {
+		maxLines = 500
+	}
+	data, err := os.ReadFile(l.path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	lines := strings.Split(string(data), "\n")
+	var entries []Entry
+	filter := strings.ToLower(strings.TrimSpace(toolFilter))
+	for i := len(lines) - 1; i >= 0 && len(entries) < maxLines; i-- {
+		line := strings.TrimSpace(lines[i])
+		if line == "" {
+			continue
+		}
+		var e Entry
+		if err := json.Unmarshal([]byte(line), &e); err != nil {
+			continue
+		}
+		if filter != "" && !strings.Contains(strings.ToLower(e.Tool), filter) {
+			continue
+		}
+		entries = append(entries, e)
+	}
+	for i, j := 0, len(entries)-1; i < j; i, j = i+1, j-1 {
+		entries[i], entries[j] = entries[j], entries[i]
+	}
+	return entries, nil
+}
+
 // Close flushes and closes the underlying file.
 func (l *Logger) Close() error {
 	if l == nil || l.closed {
@@ -98,7 +148,7 @@ func Redact(args map[string]any) map[string]any {
 			if sensitive {
 				out[k] = "[REDACTED]"
 			} else if len(val) > maxValueLen {
-				out[k] = val[:maxValueLen] + "...(truncated)"
+				out[k] = val[:maxValueLen] + "…"
 			} else {
 				out[k] = val
 			}

@@ -6,6 +6,7 @@ package shell
 import (
 	"context"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/mark3labs/mcp-go/mcp"
@@ -26,6 +27,15 @@ func All(k *kit.Kit) []registry.Tool {
 			mcp.WithString("command", mcp.Required(), mcp.Description("Shell command to run")),
 			mcp.WithString("workdir", mcp.Description("Working directory for the command (default: the server's home)"))),
 			Handler: execute(k),
+			Meta:    registry.Meta{Module: "shell", Tier: registry.TierSafe, Timeout: shellTimeout}},
+
+		{Def: mcp.NewTool("run_script",
+			mcp.WithDescription("Run a short script with a language runtime (python3, node, bash, ruby, perl). Uses the same shell allow/deny policy as execute_command."),
+			mcp.WithString("runtime", mcp.Required(), mcp.Description("Runtime: python3 | node | bash | ruby | perl")),
+			mcp.WithString("code", mcp.Required(), mcp.Description("Script source to execute")),
+			mcp.WithString("workdir", mcp.Description("Working directory")),
+			mcp.WithNumber("timeout_seconds", mcp.Description("Timeout seconds"), mcp.Min(1))),
+			Handler: runScript(k),
 			Meta:    registry.Meta{Module: "shell", Tier: registry.TierSafe, Timeout: shellTimeout}},
 	}
 }
@@ -74,4 +84,57 @@ func Allowed(cmd string, ec *config.ExecConfig) bool {
 		}
 	}
 	return false
+}
+
+func runScript(k *kit.Kit) server.ToolHandlerFunc {
+	return func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		runtime, err := kit.RequireStr(req, "runtime")
+		if err != nil {
+			return kit.ResultError("%v", err), nil
+		}
+		code, err := kit.RequireStr(req, "code")
+		if err != nil {
+			return kit.ResultError("%v", err), nil
+		}
+		if !k.Cfg.Exec.ShellAllowed {
+			return kit.ResultError("shell tool is disabled: set exec.shell_allowed=true with allow patterns"), nil
+		}
+		runtime = strings.ToLower(strings.TrimSpace(runtime))
+		var bin string
+		var args []string
+		switch runtime {
+		case "python", "python3":
+			bin, args = "python3", []string{"-c", code}
+		case "node", "nodejs":
+			bin, args = "node", []string{"-e", code}
+		case "bash", "sh":
+			bin, args = "bash", []string{"-lc", code}
+		case "ruby":
+			bin, args = "ruby", []string{"-e", code}
+		case "perl":
+			bin, args = "perl", []string{"-e", code}
+		default:
+			return kit.ResultError("unsupported runtime %q", runtime), nil
+		}
+		cmdline := bin + " -e <script>"
+		if runtime == "bash" || runtime == "sh" {
+			cmdline = bin + " -lc <script>"
+		} else if runtime == "python" || runtime == "python3" {
+			cmdline = bin + " -c <script>"
+		}
+		if !Allowed(cmdline, &k.Cfg.Exec) {
+			return kit.ResultError("command rejected by shell policy for runtime %s", runtime), nil
+		}
+		timeout := time.Duration(k.Cfg.Exec.DefaultTimeoutSeconds) * time.Second
+		if sec := kit.NumArg(req, "timeout_seconds"); sec > 0 {
+			timeout = time.Duration(sec) * time.Second
+		}
+		res, err := k.Run(ctx, bin, args, timeout)
+		if err != nil {
+			return kit.ResultError("%v", err), nil
+		}
+		return kit.ResultJSON(map[string]any{
+			"runtime": runtime, "exit_code": res.ExitCode, "stdout": res.Stdout, "stderr": res.Stderr,
+		}), nil
+	}
 }

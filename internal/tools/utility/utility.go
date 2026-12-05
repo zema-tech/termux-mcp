@@ -9,6 +9,7 @@ import (
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
 
+	"termux-mcp/internal/audit"
 	"termux-mcp/internal/registry"
 	"termux-mcp/internal/tools/kit"
 	"termux-mcp/internal/version"
@@ -37,6 +38,18 @@ func All(k *kit.Kit) []registry.Tool {
 		{Def: mcp.NewTool("list_tools",
 			mcp.WithDescription("List all registered tools with their module, tier and enabled state.")),
 			Handler: listTools(k),
+			Meta:    registry.Meta{Module: "utility", Tier: registry.TierSafe}},
+
+		{Def: mcp.NewTool("effective_policy",
+			mcp.WithDescription("Show the effective security policy: enabled tiers, file roots, shell rules, rate limits and how many tools are active.")),
+			Handler: effectivePolicy(k),
+			Meta:    registry.Meta{Module: "utility", Tier: registry.TierSafe}},
+
+		{Def: mcp.NewTool("audit_tail",
+			mcp.WithDescription("Read recent audit log entries (JSONL). Secrets in args are already redacted."),
+			mcp.WithNumber("limit", mcp.Description("Max entries (default 50, max 200)"), mcp.Min(1)),
+			mcp.WithString("tool", mcp.Description("Optional substring filter on tool name"))),
+			Handler: auditTail(k),
 			Meta:    registry.Meta{Module: "utility", Tier: registry.TierSafe}},
 	}
 }
@@ -89,5 +102,55 @@ func listTools(k *kit.Kit) server.ToolHandlerFunc {
 			})
 		}
 		return kit.ResultJSON(rows), nil
+	}
+}
+
+func effectivePolicy(k *kit.Kit) server.ToolHandlerFunc {
+	return func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		enabled := 0
+		byTier := map[string]int{"safe": 0, "sensitive": 0, "dangerous": 0}
+		for _, t := range k.Reg.All() {
+			if registry.Enabled(t.Def.Name, t.Meta.Tier, &k.Cfg.Tools) {
+				enabled++
+				byTier[string(t.Meta.Tier)]++
+			}
+		}
+		return kit.ResultJSON(map[string]any{
+			"enable_sensitive":                k.Cfg.Tools.EnableSensitive,
+			"enable_dangerous":                k.Cfg.Tools.EnableDangerous,
+			"file_roots":                      k.Cfg.Tools.FileRoots,
+			"file_readonly_roots":             k.Cfg.Tools.FileReadonlyRoots,
+			"file_deny_patterns":              k.Cfg.Tools.FileDenyPatterns,
+			"max_read_bytes":                  k.Cfg.Tools.MaxReadBytes,
+			"write_file_mode":                 k.Cfg.Tools.WriteFileMode,
+			"rate_limit_dangerous_per_minute": k.Cfg.Tools.RateLimitDangerousPerMinute,
+			"shell_allowed":                   k.Cfg.Exec.ShellAllowed,
+			"shell_allow_patterns":            k.Cfg.Exec.ShellAllowPatterns,
+			"shell_deny_patterns":             k.Cfg.Exec.ShellDenyPatterns,
+			"tools_enabled":                   enabled,
+			"tools_by_tier":                   byTier,
+			"audit_enabled":                   k.Cfg.Audit.Enabled,
+			"audit_path":                      k.Audit.Path(),
+		}), nil
+	}
+}
+
+func auditTail(k *kit.Kit) server.ToolHandlerFunc {
+	return func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		limit := 50
+		if m := int(kit.NumArg(req, "limit")); m > 0 {
+			limit = m
+		}
+		if limit > 200 {
+			limit = 200
+		}
+		entries, err := k.Audit.Tail(limit, kit.StrArg(req, "tool"))
+		if err != nil {
+			return kit.ResultError("%v", err), nil
+		}
+		if entries == nil {
+			entries = []audit.Entry{}
+		}
+		return kit.ResultJSON(map[string]any{"count": len(entries), "path": k.Audit.Path(), "entries": entries}), nil
 	}
 }

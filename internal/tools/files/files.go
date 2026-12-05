@@ -4,6 +4,7 @@ package files
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
@@ -30,15 +31,20 @@ import (
 func All(k *kit.Kit) []registry.Tool {
 	return []registry.Tool{
 		{Def: mcp.NewTool("list_directory",
-			mcp.WithDescription("List a directory inside an allowed file root."),
-			mcp.WithString("path", mcp.Required(), mcp.Description("Directory path"))),
+			mcp.WithDescription("List a directory inside an allowed file root. Optional filters: name_contains, min_size, max_size."),
+			mcp.WithString("path", mcp.Required(), mcp.Description("Directory path")),
+			mcp.WithString("name_contains", mcp.Description("Only entries whose name contains this substring")),
+			mcp.WithNumber("min_size", mcp.Description("Minimum size in bytes"), mcp.Min(0)),
+			mcp.WithNumber("max_size", mcp.Description("Maximum size in bytes"), mcp.Min(0))),
 			Handler: listDir(k),
 			Meta:    registry.Meta{Module: "files", Tier: registry.TierSensitive}},
 
 		{Def: mcp.NewTool("read_file",
-			mcp.WithDescription("Read a text file inside an allowed file root."),
+			mcp.WithDescription("Read a text file inside an allowed file root. Supports offset/limit."),
 			mcp.WithString("path", mcp.Required(), mcp.Description("File path")),
-			mcp.WithNumber("max_chars", mcp.Description("Max characters to return (default 100000)"), mcp.Min(1))),
+			mcp.WithNumber("max_chars", mcp.Description("Max characters to return"), mcp.Min(1)),
+			mcp.WithNumber("offset", mcp.Description("Byte offset"), mcp.Min(0)),
+			mcp.WithNumber("limit", mcp.Description("Max bytes from offset"), mcp.Min(1))),
 			Handler: readFile(k),
 			Meta:    registry.Meta{Module: "files", Tier: registry.TierSensitive}},
 
@@ -47,6 +53,14 @@ func All(k *kit.Kit) []registry.Tool {
 			mcp.WithString("path", mcp.Required(), mcp.Description("File path")),
 			mcp.WithString("content", mcp.Required(), mcp.Description("Content to write"))),
 			Handler: writeFile(k),
+			Meta:    registry.Meta{Module: "files", Tier: registry.TierSensitive}},
+
+		{Def: mcp.NewTool("write_file_base64",
+			mcp.WithDescription("Write binary content (base64) to a file inside an allowed root."),
+			mcp.WithString("path", mcp.Required(), mcp.Description("File path")),
+			mcp.WithString("content_base64", mcp.Required(), mcp.Description("Base64-encoded bytes")),
+			mcp.WithBoolean("append", mcp.Description("Append instead of overwrite"))),
+			Handler: writeFileBase64(k),
 			Meta:    registry.Meta{Module: "files", Tier: registry.TierSensitive}},
 
 		{Def: mcp.NewTool("download_file",
@@ -196,10 +210,11 @@ func Resolve(raw string, roots []string) (string, error) {
 }
 
 type dirEntry struct {
-	Name  string `json:"name"`
-	Path  string `json:"path"`
-	IsDir bool   `json:"is_dir"`
-	Size  int64  `json:"size,omitempty"`
+	Name    string `json:"name"`
+	Path    string `json:"path"`
+	IsDir   bool   `json:"is_dir"`
+	Size    int64  `json:"size,omitempty"`
+	ModTime string `json:"mod_time,omitempty"`
 }
 
 func listDir(k *kit.Kit) server.ToolHandlerFunc {
@@ -219,14 +234,30 @@ func listDir(k *kit.Kit) server.ToolHandlerFunc {
 		if err != nil {
 			return kit.ResultError("read dir: %v", err), nil
 		}
+		nameFilter := kit.StrArg(req, "name_contains")
+		minSize := int64(kit.NumArg(req, "min_size"))
+		maxSize := int64(kit.NumArg(req, "max_size"))
 		out := make([]dirEntry, 0, len(entries))
 		for _, e := range entries {
+			if nameFilter != "" && !strings.Contains(e.Name(), nameFilter) {
+				continue
+			}
 			info, ierr := e.Info()
 			sz := int64(0)
+			var mod time.Time
 			if ierr == nil {
 				sz = info.Size()
+				mod = info.ModTime()
 			}
-			out = append(out, dirEntry{Name: e.Name(), Path: filepath.Join(p, e.Name()), IsDir: e.IsDir(), Size: sz})
+			if !e.IsDir() {
+				if minSize > 0 && sz < minSize {
+					continue
+				}
+				if maxSize > 0 && sz > maxSize {
+					continue
+				}
+			}
+			out = append(out, dirEntry{Name: e.Name(), Path: filepath.Join(p, e.Name()), IsDir: e.IsDir(), Size: sz, ModTime: mod.UTC().Format(time.RFC3339)})
 		}
 		sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 		return kit.ResultJSON(map[string]any{"path": p, "count": len(out), "entries": out}), nil
@@ -260,9 +291,24 @@ func readFile(k *kit.Kit) server.ToolHandlerFunc {
 		if m := int64(math.Round(kit.NumArg(req, "max_chars"))); m > 0 && m < max {
 			max = m
 		}
+		if m := int64(math.Round(kit.NumArg(req, "limit"))); m > 0 {
+			if m < max {
+				max = m
+			}
+		}
+		offset := int64(math.Round(kit.NumArg(req, "offset")))
+		if offset < 0 {
+			offset = 0
+		}
 		f, err := os.Open(p)
 		if err != nil {
 			return kit.ResultError("read file: %v", err), nil
+		}
+		if offset > 0 {
+			if _, err := f.Seek(offset, io.SeekStart); err != nil {
+				_ = f.Close()
+				return kit.ResultError("seek file: %v", err), nil
+			}
 		}
 		data, err := io.ReadAll(io.LimitReader(f, max+1))
 		closeErr := f.Close()
@@ -278,6 +324,7 @@ func readFile(k *kit.Kit) server.ToolHandlerFunc {
 		}
 		return kit.ResultJSON(map[string]any{
 			"path":      p,
+			"offset":    offset,
 			"size":      len(data),
 			"truncated": truncated,
 			"content":   string(data),
@@ -320,6 +367,77 @@ func writeFile(k *kit.Kit) server.ToolHandlerFunc {
 			return kit.ResultError("write file: %v", err), nil
 		}
 		return kit.ResultJSON(map[string]any{"path": p, "bytes_written": len(content)}), nil
+	}
+}
+
+func writeFileBase64(k *kit.Kit) server.ToolHandlerFunc {
+	return func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		raw, err := kit.RequireStr(req, "path")
+		if err != nil {
+			return kit.ResultError("%v", err), nil
+		}
+		b64, err := kit.RequireStr(req, "content_base64")
+		if err != nil {
+			return kit.ResultError("%v", err), nil
+		}
+		p, err := Resolve(raw, Roots(&k.Cfg.Tools))
+		if err != nil {
+			return kit.ResultError("%v", err), nil
+		}
+		if err := checkPath(k, p, false); err != nil {
+			return kit.ResultError("%v", err), nil
+		}
+		if err := checkPath(k, p, true); err != nil {
+			return kit.ResultError("%v", err), nil
+		}
+		data, err := base64.StdEncoding.DecodeString(b64)
+		if err != nil {
+			data, err = base64.RawStdEncoding.DecodeString(b64)
+			if err != nil {
+				return kit.ResultError("invalid base64: %v", err), nil
+			}
+		}
+		if int64(len(data)) > k.Cfg.Exec.MaxOutputBytes {
+			return kit.ResultError("content too large (%d bytes)", len(data)), nil
+		}
+		mode := os.FileMode(0o600)
+		if configured := k.Cfg.Tools.WriteFileMode; configured != "" {
+			n, err := strconv.ParseUint(strings.TrimPrefix(configured, "0"), 8, 32)
+			if err != nil {
+				return kit.ResultError("invalid write_file_mode: %v", err), nil
+			}
+			mode = os.FileMode(n)
+		}
+		appendMode := false
+		if args, ok := req.Params.Arguments.(map[string]any); ok {
+			if v, ok := args["append"].(bool); ok {
+				appendMode = v
+			}
+		}
+		if appendMode {
+			f, err := os.OpenFile(p, os.O_CREATE|os.O_WRONLY|os.O_APPEND, mode)
+			if err != nil {
+				return kit.ResultError("open: %v", err), nil
+			}
+			_, werr := f.Write(data)
+			cerr := f.Close()
+			if werr != nil {
+				return kit.ResultError("write: %v", werr), nil
+			}
+			if cerr != nil {
+				return kit.ResultError("close: %v", cerr), nil
+			}
+		} else {
+			if err := os.WriteFile(p, data, mode); err != nil {
+				return kit.ResultError("write: %v", err), nil
+			}
+		}
+		fi, _ := os.Stat(p)
+		sz := int64(0)
+		if fi != nil {
+			sz = fi.Size()
+		}
+		return kit.ResultJSON(map[string]any{"path": p, "bytes": len(data), "size": sz, "append": appendMode}), nil
 	}
 }
 

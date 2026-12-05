@@ -42,6 +42,7 @@ tools:
   max_read_bytes: 0
   # octal mode for newly written files (default secure 0600)
   write_file_mode: "0600"
+  rate_limit_dangerous_per_minute: 0
 
 exec:
   default_timeout_seconds: 30
