@@ -3,8 +3,8 @@
 ## Principles
 
 - **Default-deny.** Sensitive and dangerous tool tiers are off until explicitly
-  enabled. The shell tool is ON by default with a wildcard allowlist; use
-  `exec.shell_deny_patterns` to block specific commands if needed.
+  enabled. Shell execution is also off by default and requires an explicit,
+  narrow allowlist when enabled.
 - **Never expose without credentials.** Binding a non-loopback address without
   `auth.token` or `auth.oauth` is a startup error. Tunnels require
   `auth.require: true` with a token, or OAuth enabled (tunnel traffic arrives
