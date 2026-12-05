@@ -28,6 +28,20 @@ func All(k *kit.Kit) []registry.Tool {
 			Handler: takeScreenshot(k),
 			Meta:    registry.Meta{Module: "ui", Tier: registry.TierDangerous}},
 
+		{Def: mcp.NewTool("list_running_apps",
+			mcp.WithDescription("List running/recent app packages and the best-effort foreground package via dumpsys. Useful before screenshot_app."),
+			mcp.WithNumber("limit", mcp.Description("Max packages to return (default 20, max 50)"), mcp.Min(1))),
+			Handler: listRunningApps(k),
+			Meta:    registry.Meta{Module: "ui", Tier: registry.TierDangerous}},
+
+		{Def: mcp.NewTool("screenshot_app",
+			mcp.WithDescription("Bring an Android package to the foreground when possible and capture a screenshot. For AI agents monitoring started services/apps."),
+			mcp.WithString("package", mcp.Required(), mcp.Description("Android package name, e.g. com.termux or com.android.settings")),
+			mcp.WithString("output", mcp.Required(), mcp.Description("Output PNG path (inside an allowed root)")),
+			mcp.WithNumber("wait_ms", mcp.Description("Milliseconds to wait after launch before capture (default 800, max 5000)"), mcp.Min(0))),
+			Handler: screenshotApp(k),
+			Meta:    registry.Meta{Module: "ui", Tier: registry.TierDangerous}},
+
 		{Def: mcp.NewTool("dump_ui",
 			mcp.WithDescription("Dump the current UI hierarchy XML via uiautomator."),
 			mcp.WithString("output", mcp.Description("Where uiautomator writes the dump (default /sdcard/window_dump.xml)"))),
@@ -323,6 +337,118 @@ func inputKeyevent(k *kit.Kit) server.ToolHandlerFunc {
 func keyevent(k *kit.Kit, code string) server.ToolHandlerFunc {
 	return func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		return inputRun(k, ctx, []string{"keyevent", code})
+	}
+}
+
+func listRunningApps(k *kit.Kit) server.ToolHandlerFunc {
+	return func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		limit := 20
+		if m := int(math.Round(kit.NumArg(req, "limit"))); m > 0 {
+			limit = m
+		}
+		if limit > 50 {
+			limit = 50
+		}
+		res, err := k.Run(ctx, "dumpsys", []string{"activity", "activities"}, 0)
+		if err != nil {
+			res, err = k.Run(ctx, "dumpsys", []string{"window", "windows"}, 0)
+			if err != nil {
+				return kit.ResultError("%v (install android-tools / enable wireless debugging)", err), nil
+			}
+		}
+		out := res.Stdout
+		if strings.TrimSpace(out) == "" {
+			out = res.Stderr
+		}
+		seen := map[string]bool{}
+		var packages []string
+		fg := ""
+		for _, line := range strings.Split(out, "\n") {
+			line = strings.TrimSpace(line)
+			interesting := strings.Contains(line, "mResumedActivity") ||
+				strings.Contains(line, "mFocusedApp") ||
+				strings.Contains(line, "topResumedActivity") ||
+				strings.Contains(line, "package=")
+			if !interesting {
+				continue
+			}
+			for _, tok := range strings.Fields(line) {
+				pkg := tok
+				if strings.HasPrefix(tok, "package=") {
+					pkg = strings.Trim(strings.TrimPrefix(tok, "package="), "{},")
+				} else if strings.Contains(tok, "/") {
+					pkg = strings.Split(tok, "/")[0]
+				}
+				if !strings.Contains(pkg, ".") || seen[pkg] {
+					continue
+				}
+				if pkg[0] < 'a' || pkg[0] > 'z' {
+					continue
+				}
+				seen[pkg] = true
+				if fg == "" && (strings.Contains(line, "mResumedActivity") || strings.Contains(line, "topResumedActivity") || strings.Contains(line, "mFocusedApp")) {
+					fg = pkg
+				}
+				packages = append(packages, pkg)
+				if len(packages) >= limit {
+					break
+				}
+			}
+			if len(packages) >= limit {
+				break
+			}
+		}
+		return kit.ResultJSON(map[string]any{
+			"foreground": fg,
+			"packages":   packages,
+			"count":      len(packages),
+			"note":       "Best-effort list from dumpsys; accuracy depends on Android version and permissions.",
+		}), nil
+	}
+}
+
+func screenshotApp(k *kit.Kit) server.ToolHandlerFunc {
+	return func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		pkg, err := kit.RequireStr(req, "package")
+		if err != nil {
+			return kit.ResultError("%v", err), nil
+		}
+		out, err := kit.RequireStr(req, "output")
+		if err != nil {
+			return kit.ResultError("%v", err), nil
+		}
+		p, err := files.Resolve(out, files.Roots(&k.Cfg.Tools))
+		if err != nil {
+			return kit.ResultError("%v", err), nil
+		}
+		wait := 800
+		if m := int(math.Round(kit.NumArg(req, "wait_ms"))); m > 0 {
+			wait = m
+		}
+		if wait > 5000 {
+			wait = 5000
+		}
+		_, _ = k.Run(ctx, "monkey", []string{"-p", pkg, "-c", "android.intent.category.LAUNCHER", "1"}, 0)
+		if wait > 0 {
+			_, _ = k.Run(ctx, "sleep", []string{fmt.Sprintf("%.2f", float64(wait)/1000.0)}, 0)
+		}
+		res, err := k.Run(ctx, "screencap", []string{"-p", p}, 0)
+		if err != nil {
+			return kit.ResultError("%v (install android-tools)", err), nil
+		}
+		if res.ExitCode != 0 {
+			return kit.ResultError("screencap exited %d: %s", res.ExitCode, strings.TrimSpace(res.Stderr)), nil
+		}
+		size := int64(0)
+		if fi, err := os.Stat(p); err == nil {
+			size = fi.Size()
+		}
+		return kit.ResultJSON(map[string]any{
+			"package": pkg,
+			"path":    p,
+			"bytes":   size,
+			"wait_ms": wait,
+		}), nil
 	}
 }
 

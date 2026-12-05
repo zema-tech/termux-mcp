@@ -94,6 +94,8 @@ The server groups its tools into nine modules. Availability depends on the confi
 | `delete_file` | Files | Dangerous | Delete file/dir; refuses sandbox roots. |
 | `long_press` | UI | Dangerous | Long-press at coordinates (duration clamped 100–10000 ms). |
 | `click_by_text` | UI | Dangerous | Find UI node by text and tap its center. |
+| `list_running_apps` | UI | Dangerous | List running/recent packages and foreground app. |
+| `screenshot_app` | UI | Dangerous | Bring a package to foreground and capture screenshot. |
 
 ## ⚡ Installation
 
