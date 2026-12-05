@@ -23,8 +23,8 @@ import (
 )
 
 const (
-	codeTTL               = 10 * time.Minute
-	tokenTTL              = 24 * time.Hour
+	codeTTL              = 10 * time.Minute
+	tokenTTL             = 24 * time.Hour
 	maxRegisteredClients = 256
 )
 
