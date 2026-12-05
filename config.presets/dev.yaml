@@ -1,0 +1,18 @@
+server:
+  mode: http
+  bind: 127.0.0.1
+  port: 3000
+auth:
+  oauth: true
+  require: true
+tools:
+  enable_sensitive: true
+  enable_dangerous: false
+  file_roots: [/sdcard]
+  rate_limit_dangerous_per_minute: 30
+exec:
+  shell_allowed: true
+  shell_allow_patterns: ["^python3 ", "^node ", "^bash ", "^ruby ", "^perl ", "^uname"]
+  shell_deny_patterns: ["rm -rf", "shutdown", "reboot"]
+audit:
+  enabled: true
