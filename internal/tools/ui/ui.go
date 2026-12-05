@@ -363,8 +363,7 @@ func listRunningApps(k *kit.Kit) server.ToolHandlerFunc {
 		seen := map[string]bool{}
 		var packages []string
 		fg := ""
-		for _, line := range strings.Split(out, "
-") {
+		for _, line := range strings.Split(out, "\n") {
 			line = strings.TrimSpace(line)
 			interesting := strings.Contains(line, "mResumedActivity") ||
 				strings.Contains(line, "mFocusedApp") ||
@@ -452,7 +451,6 @@ func screenshotApp(k *kit.Kit) server.ToolHandlerFunc {
 		}), nil
 	}
 }
-
 
 func itoa(n int) string {
 	if n == 0 {
