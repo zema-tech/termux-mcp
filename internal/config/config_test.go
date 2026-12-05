@@ -250,3 +250,28 @@ func TestExampleConfig(t *testing.T) {
 		t.Fatal("example config must ship with sensitive/dangerous tiers disabled")
 	}
 }
+
+
+func TestDefaultShellDisabled(t *testing.T) {
+	c := Default()
+	if c.Exec.ShellAllowed {
+		t.Fatal("shell must be disabled by default")
+	}
+	if len(c.Exec.ShellAllowPatterns) != 0 {
+		t.Fatalf("default shell allowlist must be empty, got %v", c.Exec.ShellAllowPatterns)
+	}
+}
+
+func TestValidateRejectsInvalidFilePolicy(t *testing.T) {
+	c := Default()
+	c.Tools.FileDenyPatterns = []string{"["}
+	if err := c.Validate(); err == nil {
+		t.Fatal("expected invalid file deny regex to be rejected")
+	}
+
+	c = Default()
+	c.Tools.WriteFileMode = "0999"
+	if err := c.Validate(); err == nil {
+		t.Fatal("expected invalid file mode to be rejected")
+	}
+}
