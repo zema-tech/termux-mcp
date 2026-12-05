@@ -203,7 +203,6 @@ func TestDeleteFileRecursive(t *testing.T) {
 	}
 }
 
-
 func TestWriteFileHonorsReadonlyRoots(t *testing.T) {
 	root := t.TempDir()
 	readonly := filepath.Join(root, "readonly")
