@@ -300,7 +300,7 @@ func (c *Config) Validate() error {
 
 	// Shell is opt-in and allowlist-only: enabling it requires explicit patterns.
 	if c.Exec.ShellAllowed && len(c.Exec.ShellAllowPatterns) == 0 {
-		return fmt.Errorf("exec.shell_allowed=true requires at least one exec.shell_allow_pattern (use [\"*\"] to allow all)")
+		return fmt.Errorf("exec.shell_allowed=true requires at least one explicit exec.shell_allow_pattern")
 	}
 
 	return nil
