@@ -202,3 +202,70 @@ func TestDeleteFileRecursive(t *testing.T) {
 		t.Fatal("dir still exists")
 	}
 }
+
+func TestWriteFileHonorsReadonlyRoots(t *testing.T) {
+	root := t.TempDir()
+	readonly := filepath.Join(root, "readonly")
+	if err := os.Mkdir(readonly, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	k := testKit(t, root)
+	k.Cfg.Tools.FileReadonlyRoots = []string{readonly}
+	res := call(writeFile(k), map[string]any{"path": filepath.Join(readonly, "blocked.txt"), "content": "no"})
+	if !res.IsError || !strings.Contains(textOf(res), "read-only root") {
+		t.Fatalf("expected read-only rejection, got %q", textOf(res))
+	}
+}
+
+func TestFileDenyPatternsApplyToReads(t *testing.T) {
+	root := t.TempDir()
+	p := filepath.Join(root, "secret.txt")
+	if err := os.WriteFile(p, []byte("secret"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	k := testKit(t, root)
+	k.Cfg.Tools.FileDenyPatterns = []string{"secret\\.txt$"}
+	res := call(readFile(k), map[string]any{"path": p})
+	if !res.IsError || !strings.Contains(textOf(res), "blocked") {
+		t.Fatalf("expected denied read, got %q", textOf(res))
+	}
+}
+
+func TestReadFileHonorsHardByteLimit(t *testing.T) {
+	root := t.TempDir()
+	p := filepath.Join(root, "large.txt")
+	if err := os.WriteFile(p, []byte("abcdefgh"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	k := testKit(t, root)
+	k.Cfg.Tools.MaxReadBytes = 4
+	res := call(readFile(k), map[string]any{"path": p, "max_chars": 100})
+	if res.IsError {
+		t.Fatalf("unexpected error: %s", textOf(res))
+	}
+	var out map[string]any
+	if err := json.Unmarshal([]byte(textOf(res)), &out); err != nil {
+		t.Fatal(err)
+	}
+	if out["content"] != "abcd" || out["truncated"] != true {
+		t.Fatalf("unexpected bounded read result: %#v", out)
+	}
+}
+
+func TestWriteFileUsesConfiguredMode(t *testing.T) {
+	root := t.TempDir()
+	p := filepath.Join(root, "private.txt")
+	k := testKit(t, root)
+	k.Cfg.Tools.WriteFileMode = "0600"
+	res := call(writeFile(k), map[string]any{"path": p, "content": "private"})
+	if res.IsError {
+		t.Fatalf("write failed: %s", textOf(res))
+	}
+	info, err := os.Stat(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := info.Mode().Perm(); got != 0o600 {
+		t.Fatalf("mode = %04o, want 0600", got)
+	}
+}

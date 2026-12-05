@@ -1,5 +1,6 @@
-// Package shell implements Module G: shell execution (safe tier, enabled by
-// default; runtime gating via exec.shell_allowed and allow/deny patterns).
+// Package shell implements Module G: shell execution (safe tier).
+// Runtime gating: disabled by default; enable with exec.shell_allowed and
+// an explicit exec.shell_allow_patterns allowlist.
 package shell
 
 import (

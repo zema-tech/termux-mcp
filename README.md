@@ -81,7 +81,7 @@ The server groups its tools into nine modules. Availability depends on the confi
 
 - Modules **B, C and E** require `tools.enable_sensitive: true`.
 - Modules **F and I** require `tools.enable_dangerous: true` and applicable allow/deny rules.
-- Shell execution is controlled separately through `exec.shell_allowed`, `exec.shell_allow_patterns` and `exec.shell_deny_patterns`. See the security warning below: the shipped configuration currently enables it with a wildcard allow pattern by default.
+- Shell execution is controlled separately through `exec.shell_allowed`, `exec.shell_allow_patterns` and `exec.shell_deny_patterns`. It is disabled by default and should be enabled only with a narrow, reviewed allowlist.
 
 ### Recent tools (batch 1)
 
@@ -307,14 +307,9 @@ For every available key, default value and environment override, consult **[docs
 
 This server can expose powerful capabilities on a personal device. Treat its configuration as an access-control boundary, not as a convenience setting.
 
-### Important: shell execution default
+### Shell execution default
 
-The current `config.example.yaml` and configuration reference set:
-
-- `exec.shell_allowed: true`
-- `exec.shell_allow_patterns: [".*"]`
-
-That combination allows command execution unless restricted by other configured controls. **Do not assume shell access is disabled by default.** For a least-privilege setup, explicitly set `shell_allowed: false` or replace the wildcard with narrow command patterns that you have reviewed.
+Shell execution is disabled by default (`exec.shell_allowed: false`). To enable it, set `exec.shell_allowed: true` and provide a narrow `exec.shell_allow_patterns` allowlist. Avoid `.*` and `*`, which effectively permit arbitrary commands.
 
 ### Security controls
 

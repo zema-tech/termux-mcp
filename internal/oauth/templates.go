@@ -66,14 +66,14 @@ code{font-size:.85em;color:#8ab4f8}
   <div class="card">
     <div class="badge">OAuth 2.1 · PKCE</div>
     <div class="app-row">
-      %s
+      {{LOGO_BLOCK}}
       <div class="app-meta">
-        <div class="name">%s</div>
+        <div class="name">{{APP_NAME}}</div>
         <div class="sub">chiede accesso a questo dispositivo</div>
       </div>
     </div>
     <h1>Authorize access</h1>
-    <p class="lead"><span class="client">%s</span> vuole usare i tool su questo Android tramite <strong>termux-mcp</strong>.</p>
+    <p class="lead"><span class="client">{{APP_NAME}}</span> vuole usare i tool su questo Android tramite <strong>termux-mcp</strong>.</p>
     <ul class="scopes">
       <li><span class="ico" aria-hidden="true">📱</span><div><strong>Device tools</strong><span>Battery, sensor, location, clipboard, system info</span></div></li>
       <li><span class="ico" aria-hidden="true">📁</span><div><strong>Files</strong><span>Accesso sandbox — solo se abilitato in config</span></div></li>
@@ -81,12 +81,12 @@ code{font-size:.85em;color:#8ab4f8}
     </ul>
     <p class="note">Sensitive e dangerous restano spenti finché non li abiliti tu in config. Dopo Approve il client riceve un access token Bearer (24h).</p>
     <form method="POST" action="/oauth/authorize">
-      <input type="hidden" name="client_id" value="%s">
-      <input type="hidden" name="redirect_uri" value="%s">
-      <input type="hidden" name="state" value="%s">
-      <input type="hidden" name="code_challenge" value="%s">
-      <input type="hidden" name="code_challenge_method" value="%s">
-      <input type="hidden" name="scope" value="%s">
+      <input type="hidden" name="client_id" value="{{CLIENT_ID}}">
+      <input type="hidden" name="redirect_uri" value="{{REDIRECT_URI}}">
+      <input type="hidden" name="state" value="{{STATE}}">
+      <input type="hidden" name="code_challenge" value="{{CODE_CHALLENGE}}">
+      <input type="hidden" name="code_challenge_method" value="{{CODE_CHALLENGE_METHOD}}">
+      <input type="hidden" name="scope" value="{{SCOPE}}">
       <div class="token-box">
         <div class="token-title">Bearer token (opzionale)</div>
         <p class="token-help">Se hai un <code>auth.token</code> statico, incollalo qui per confermare. L&rsquo;agente approvato userà l&rsquo;access token OAuth; il bearer statico resta valido in parallelo per i client che lo inviano come <code>Authorization: Bearer</code>.</p>
@@ -98,7 +98,7 @@ code{font-size:.85em;color:#8ab4f8}
       </div>
     </form>
   </div>
-  <p class="foot">Richiesta da %s · token OAuth valido 24h</p>
+  <p class="foot">Richiesta da {{APP_NAME}} · token OAuth valido 24h</p>
 </div>
 </body></html>
 `

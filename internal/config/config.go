@@ -7,6 +7,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -81,8 +82,8 @@ func Default() *Config {
 	c.Exec.DefaultTimeoutSeconds = 30
 	c.Exec.MaxOutputBytes = 1 << 20  // 1 MiB
 	c.Exec.MaxTaskLogBytes = 8 << 20 // 8 MiB per stream
-	c.Exec.ShellAllowed = true
-	c.Exec.ShellAllowPatterns = []string{".*"}
+	c.Exec.ShellAllowed = false
+	c.Exec.ShellAllowPatterns = nil
 	c.Tools.WriteFileMode = "0600"
 	c.Tools.MaxReadBytes = 0 // 0 = fall back to Exec.MaxOutputBytes
 	c.Audit.Enabled = true
@@ -276,15 +277,30 @@ func (c *Config) Validate() error {
 		return fmt.Errorf("exec.max_task_log_bytes must be > 0")
 	}
 
+	if c.Tools.MaxReadBytes < 0 {
+		return fmt.Errorf("tools.max_read_bytes must be >= 0")
+	}
+	if c.Tools.WriteFileMode != "" {
+		mode, err := strconv.ParseUint(strings.TrimPrefix(c.Tools.WriteFileMode, "0"), 8, 32)
+		if err != nil || mode > 0o777 {
+			return fmt.Errorf("tools.write_file_mode must be a valid permission mode such as \"0600\"")
+		}
+	}
+	for _, pattern := range c.Tools.FileDenyPatterns {
+		if _, err := regexp.Compile(pattern); err != nil {
+			return fmt.Errorf("invalid tools.file_deny_patterns expression %q: %w", pattern, err)
+		}
+	}
+
 	// Refuse to expose the device without a token on non-loopback binds
 	// unless OAuth is enabled (clients can complete the OAuth flow).
 	if c.Server.Mode == "http" && c.IsNonLoopback() && !c.Auth.Require && c.Auth.Token == "" && !c.Auth.OAuth {
 		return fmt.Errorf("refusing to bind %s without auth.token or auth.oauth: set TERMUX_MCP_AUTH_TOKEN or auth.oauth: true", c.HTTPAddr())
 	}
 
-	// Shell tool is allowlist-only: enabling it requires at least one pattern.
+	// Shell is opt-in and allowlist-only: enabling it requires explicit patterns.
 	if c.Exec.ShellAllowed && len(c.Exec.ShellAllowPatterns) == 0 {
-		return fmt.Errorf("exec.shell_allowed=true requires at least one exec.shell_allow_pattern (use [\"*\"] to allow all)")
+		return fmt.Errorf("exec.shell_allowed=true requires at least one explicit exec.shell_allow_pattern")
 	}
 
 	return nil
