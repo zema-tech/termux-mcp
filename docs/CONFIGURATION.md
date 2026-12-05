@@ -19,10 +19,14 @@ directory. Copy `config.example.yaml` and `chmod 600`.
 | `tools.enable_dangerous` | `false` | Enable modules F, I (UI automation, task control) |
 | `tools.allow` / `tools.deny` | `[]` | Per-tool overrides |
 | `tools.file_roots` | `$HOME`, `/sdcard` | Filesystem sandbox roots |
+| `tools.file_readonly_roots` | `[]` | Roots that permit reads/listing only |
+| `tools.file_deny_patterns` | `[]` | Regex patterns that always deny matching paths |
+| `tools.max_read_bytes` | `0` | Hard read cap; `0` uses `exec.max_output_bytes` |
+| `tools.write_file_mode` | `0600` | Permission mode for newly created files |
 | `exec.default_timeout_seconds` | `30` | Per-command timeout |
 | `exec.max_output_bytes` | `1048576` | Per-command output cap |
-| `exec.shell_allowed` | `true` | Enable `execute_command` |
-| `exec.shell_allow_patterns` | `[".*"]` | Allowlist regexes (wildcard by default) |
+| `exec.shell_allowed` | `false` | Enable `execute_command` (opt-in) |
+| `exec.shell_allow_patterns` | `[]` | Explicit allowlist regexes; avoid broad wildcards |
 | `exec.shell_deny_patterns` | `[]` | Denylist regexes |
 | `audit.enabled` | `true` | Write `audit.jsonl` |
 | `audit.dir` | `$PREFIX/var/lib/termux-mcp` | Audit log directory |
