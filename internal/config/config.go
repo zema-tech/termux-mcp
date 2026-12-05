@@ -39,11 +39,15 @@ type AuthConfig struct {
 }
 
 type ToolsConfig struct {
-	EnableSensitive bool     `yaml:"enable_sensitive"`
-	EnableDangerous bool     `yaml:"enable_dangerous"`
-	Allow           []string `yaml:"allow"`
-	Deny            []string `yaml:"deny"`
-	FileRoots       []string `yaml:"file_roots"`
+	EnableSensitive   bool     `yaml:"enable_sensitive"`
+	EnableDangerous   bool     `yaml:"enable_dangerous"`
+	Allow             []string `yaml:"allow"`
+	Deny              []string `yaml:"deny"`
+	FileRoots         []string `yaml:"file_roots"`
+	FileReadonlyRoots []string `yaml:"file_readonly_roots"` // roots that allow only read/list (no write/move/delete)
+	FileDenyPatterns  []string `yaml:"file_deny_patterns"`  // regex patterns; matching paths are always rejected
+	MaxReadBytes      int64    `yaml:"max_read_bytes"`      // hard cap for read_file (0 = use exec.max_output_bytes)
+	WriteFileMode     string   `yaml:"write_file_mode"`     // octal mode for new files, default "0600"
 }
 
 type ExecConfig struct {
@@ -79,6 +83,8 @@ func Default() *Config {
 	c.Exec.MaxTaskLogBytes = 8 << 20 // 8 MiB per stream
 	c.Exec.ShellAllowed = true
 	c.Exec.ShellAllowPatterns = []string{".*"}
+	c.Tools.WriteFileMode = "0600"
+	c.Tools.MaxReadBytes = 0 // 0 = fall back to Exec.MaxOutputBytes
 	c.Audit.Enabled = true
 	c.Audit.Dir = defaultDataDir()
 	c.Logging.Level = "info"
@@ -182,6 +188,10 @@ func applyEnv(c *Config) {
 	setList(&c.Tools.Allow, os.Getenv("TERMUX_MCP_TOOLS_ALLOW"))
 	setList(&c.Tools.Deny, os.Getenv("TERMUX_MCP_TOOLS_DENY"))
 	setList(&c.Tools.FileRoots, os.Getenv("TERMUX_MCP_FILE_ROOTS"))
+	setList(&c.Tools.FileReadonlyRoots, os.Getenv("TERMUX_MCP_FILE_READONLY_ROOTS"))
+	setList(&c.Tools.FileDenyPatterns, os.Getenv("TERMUX_MCP_FILE_DENY_PATTERNS"))
+	setInt64(&c.Tools.MaxReadBytes, os.Getenv("TERMUX_MCP_MAX_READ_BYTES"))
+	setStr(&c.Tools.WriteFileMode, os.Getenv("TERMUX_MCP_WRITE_FILE_MODE"))
 	setBool(&c.Exec.ShellAllowed, os.Getenv("TERMUX_MCP_EXEC_SHELL_ALLOWED"))
 	setInt(&c.Exec.DefaultTimeoutSeconds, os.Getenv("TERMUX_MCP_EXEC_DEFAULT_TIMEOUT_SECONDS"))
 	setInt64(&c.Exec.MaxOutputBytes, os.Getenv("TERMUX_MCP_EXEC_MAX_OUTPUT_BYTES"))
