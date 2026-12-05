@@ -40,15 +40,16 @@ type AuthConfig struct {
 }
 
 type ToolsConfig struct {
-	EnableSensitive   bool     `yaml:"enable_sensitive"`
-	EnableDangerous   bool     `yaml:"enable_dangerous"`
-	Allow             []string `yaml:"allow"`
-	Deny              []string `yaml:"deny"`
-	FileRoots         []string `yaml:"file_roots"`
-	FileReadonlyRoots []string `yaml:"file_readonly_roots"` // roots that allow only read/list (no write/move/delete)
-	FileDenyPatterns  []string `yaml:"file_deny_patterns"`  // regex patterns; matching paths are always rejected
-	MaxReadBytes      int64    `yaml:"max_read_bytes"`      // hard cap for read_file (0 = use exec.max_output_bytes)
-	WriteFileMode     string   `yaml:"write_file_mode"`     // octal mode for new files, default "0600"
+	EnableSensitive             bool     `yaml:"enable_sensitive"`
+	EnableDangerous             bool     `yaml:"enable_dangerous"`
+	Allow                       []string `yaml:"allow"`
+	Deny                        []string `yaml:"deny"`
+	FileRoots                   []string `yaml:"file_roots"`
+	FileReadonlyRoots           []string `yaml:"file_readonly_roots"`             // roots that allow only read/list (no write/move/delete)
+	FileDenyPatterns            []string `yaml:"file_deny_patterns"`              // regex patterns; matching paths are always rejected
+	MaxReadBytes                int64    `yaml:"max_read_bytes"`                  // hard cap for read_file (0 = use exec.max_output_bytes)
+	WriteFileMode               string   `yaml:"write_file_mode"`                 // octal mode for new files, default "0600"
+	RateLimitDangerousPerMinute int      `yaml:"rate_limit_dangerous_per_minute"` // 0 = disabled; soft limit for dangerous tools
 }
 
 type ExecConfig struct {
