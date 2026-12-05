@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"sync"
 	"time"
 
 	mcp "github.com/mark3labs/mcp-go/mcp"
@@ -24,6 +25,33 @@ import (
 
 var started = time.Now()
 
+var (
+	dangerousMu    sync.Mutex
+	dangerousCalls []time.Time
+)
+
+func allowDangerous(limitPerMin int) bool {
+	if limitPerMin <= 0 {
+		return true
+	}
+	dangerousMu.Lock()
+	defer dangerousMu.Unlock()
+	now := time.Now()
+	cutoff := now.Add(-time.Minute)
+	kept := dangerousCalls[:0]
+	for _, t := range dangerousCalls {
+		if t.After(cutoff) {
+			kept = append(kept, t)
+		}
+	}
+	dangerousCalls = kept
+	if len(dangerousCalls) >= limitPerMin {
+		return false
+	}
+	dangerousCalls = append(dangerousCalls, now)
+	return true
+}
+
 // BuildMCP constructs the MCPServer from the filtered registry, wrapping
 // every handler with audit logging.
 func BuildMCP(reg *registry.Registry, cfg *config.Config, al *audit.Logger) *mcpgo.MCPServer {
@@ -33,7 +61,11 @@ func BuildMCP(reg *registry.Registry, cfg *config.Config, al *audit.Logger) *mcp
 	var tools []mcpgo.ServerTool
 	for _, t := range reg.Filtered(&cfg.Tools) {
 		h := t.Handler
+		tier := t.Meta.Tier
 		wrapped := func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			if tier == registry.TierDangerous && !allowDangerous(cfg.Tools.RateLimitDangerousPerMinute) {
+				return mcp.NewToolResultErrorf("rate limit: too many dangerous tool calls per minute"), nil
+			}
 			start := time.Now()
 			res, err := h(ctx, req)
 			args, _ := req.Params.Arguments.(map[string]any)
