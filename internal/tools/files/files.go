@@ -212,6 +212,9 @@ func listDir(k *kit.Kit) server.ToolHandlerFunc {
 		if err != nil {
 			return kit.ResultError("%v", err), nil
 		}
+		if err := checkPath(k, p, false); err != nil {
+			return kit.ResultError("%v", err), nil
+		}
 		entries, err := os.ReadDir(p)
 		if err != nil {
 			return kit.ResultError("read dir: %v", err), nil
@@ -238,6 +241,9 @@ func readFile(k *kit.Kit) server.ToolHandlerFunc {
 		}
 		p, err := Resolve(raw, Roots(&k.Cfg.Tools))
 		if err != nil {
+			return kit.ResultError("%v", err), nil
+		}
+		if err := checkPath(k, p, false); err != nil {
 			return kit.ResultError("%v", err), nil
 		}
 		if err := checkPath(k, p, false); err != nil {
@@ -294,6 +300,9 @@ func writeFile(k *kit.Kit) server.ToolHandlerFunc {
 		}
 		p, err := Resolve(raw, Roots(&k.Cfg.Tools))
 		if err != nil {
+			return kit.ResultError("%v", err), nil
+		}
+		if err := checkPath(k, p, false); err != nil {
 			return kit.ResultError("%v", err), nil
 		}
 		if err := checkPath(k, p, true); err != nil {
@@ -363,6 +372,9 @@ func shareFile(k *kit.Kit) server.ToolHandlerFunc {
 		if err != nil {
 			return kit.ResultError("%v", err), nil
 		}
+		if err := checkPath(k, p, false); err != nil {
+			return kit.ResultError("%v", err), nil
+		}
 		res, err := k.Run(ctx, "termux-share", []string{p}, 0)
 		if err != nil {
 			return kit.ResultError("%v", err), nil
@@ -382,6 +394,9 @@ func mediaScan(k *kit.Kit) server.ToolHandlerFunc {
 		}
 		p, err := Resolve(raw, Roots(&k.Cfg.Tools))
 		if err != nil {
+			return kit.ResultError("%v", err), nil
+		}
+		if err := checkPath(k, p, false); err != nil {
 			return kit.ResultError("%v", err), nil
 		}
 		res, err := k.Run(ctx, "termux-media-scan", []string{p}, 0)
@@ -410,6 +425,9 @@ func searchFiles(k *kit.Kit) server.ToolHandlerFunc {
 		}
 		p, err := Resolve(raw, Roots(&k.Cfg.Tools))
 		if err != nil {
+			return kit.ResultError("%v", err), nil
+		}
+		if err := checkPath(k, p, false); err != nil {
 			return kit.ResultError("%v", err), nil
 		}
 		pattern := kit.StrArg(req, "pattern")
@@ -478,6 +496,9 @@ func fileInfo(k *kit.Kit) server.ToolHandlerFunc {
 		}
 		p, err := Resolve(raw, Roots(&k.Cfg.Tools))
 		if err != nil {
+			return kit.ResultError("%v", err), nil
+		}
+		if err := checkPath(k, p, false); err != nil {
 			return kit.ResultError("%v", err), nil
 		}
 		info, err := os.Stat(p)
