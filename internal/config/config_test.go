@@ -251,7 +251,6 @@ func TestExampleConfig(t *testing.T) {
 	}
 }
 
-
 func TestDefaultShellDisabled(t *testing.T) {
 	c := Default()
 	if c.Exec.ShellAllowed {
