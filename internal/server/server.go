@@ -19,6 +19,7 @@ import (
 	"termux-mcp/internal/config"
 	"termux-mcp/internal/oauth"
 	"termux-mcp/internal/registry"
+	"termux-mcp/internal/security"
 	"termux-mcp/internal/tasks"
 	"termux-mcp/internal/version"
 )
@@ -63,12 +64,16 @@ func BuildMCP(reg *registry.Registry, cfg *config.Config, al *audit.Logger) *mcp
 		h := t.Handler
 		tier := t.Meta.Tier
 		wrapped := func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			args, _ := req.Params.Arguments.(map[string]any)
+			if args == nil { args = map[string]any{} }
+			if err := security.Global.Check(&cfg.Security, tier, req.Params.Name, args); err != nil {
+				return mcp.NewToolResultErrorf("%v", err), nil
+			}
 			if tier == registry.TierDangerous && !allowDangerous(cfg.Tools.RateLimitDangerousPerMinute) {
 				return mcp.NewToolResultErrorf("rate limit: too many dangerous tool calls per minute"), nil
 			}
 			start := time.Now()
 			res, err := h(ctx, req)
-			args, _ := req.Params.Arguments.(map[string]any)
 			e := audit.Entry{
 				Time:       time.Now(),
 				Caller:     "mcp",
