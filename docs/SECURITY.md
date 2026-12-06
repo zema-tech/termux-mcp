@@ -64,3 +64,25 @@ the repository.
 - **Deny patterns** (`tools.file_deny_patterns`): regex applied after root resolution; matching paths are rejected.
 - **Write mode** (`tools.write_file_mode`): default `0600` so new files are not world-readable.
 - **Null-byte and `..` traversal** are rejected during path resolution.
+
+
+## Hard mode (defense in depth)
+
+Even when `tools.enable_sensitive` / `tools.enable_dangerous` are true, `security.hard_mode` (default **true**) still enforces:
+
+1. **`confirm=true`** on every dangerous tool call.
+2. **Time-boxed elevation** via `request_elevation` before dangerous tools (`elevation_ttl_seconds`, default 300s).
+3. Optional **`elevation_secret`** PIN for elevation.
+4. Optional **`ui_package_allowlist`** for UI tools with a `package` argument.
+5. **`max_dangerous_per_hour`** hard cap (default 60).
+6. **`block_symlink_writes`** so file writes cannot follow symlinks.
+
+### Agent flow
+
+```text
+1. request_elevation  { "confirm": true, "secret": "...", "reason": "..." }
+2. screenshot_app     { "package": "...", "output": "...", "confirm": true }
+3. revoke_elevation   {}
+```
+
+Inspect with `elevation_status` and `effective_policy`.
