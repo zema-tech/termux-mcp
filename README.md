@@ -240,7 +240,7 @@ Details: [docs/REMOTE_ACCESS.md](docs/REMOTE_ACCESS.md).
 2. The server advertises only tools allowed by the current policy.
 3. Each call is checked against tiers, hard-mode gates, path sandbox, shell allowlist and the always-on secret guard.
 4. The handler runs via Termux / Termux:API / Android services as needed.
-5. The The result is returned to the client; the audit log records a redacted event.
+5. The result is returned to the client; the audit log records a redacted event.
 
 Inspect live policy with the `effective_policy` tool.
 
