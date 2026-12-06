@@ -26,6 +26,13 @@ Connect AI assistants and agents to the capabilities already on your phone: devi
 [**Documentation**](#documentation) · [**Report a bug**](https://github.com/zema-tech/termux-mcp/issues) · [**Contribute**](CONTRIBUTING.md)
 
 <p align="center">
+  <a href="#quick-start"><img src="https://img.shields.io/badge/Install-one--liner-0A66C2?style=for-the-badge&logo=gnubash&logoColor=white" alt="Install one-liner" height="40"></a>
+  <a href="https://github.com/zema-tech/termux-mcp/releases/latest"><img src="https://img.shields.io/badge/GitHub-Releases-181717?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Releases" height="40"></a>
+  <a href="https://termux.dev/"><img src="https://img.shields.io/badge/Termux-Android-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Termux" height="40"></a>
+  <a href="docs/REMOTE_ACCESS.md"><img src="https://img.shields.io/badge/Remote-Cloudflare_Tunnel-F38020?style=for-the-badge&logo=cloudflare&logoColor=white" alt="Cloudflare Tunnel" height="40"></a>
+</p>
+
+<p align="center">
   <img src="assets/termux-mcp-hero.svg" alt="termux-mcp connects an AI client to Android device tools through a secure MCP bridge" width="100%">
 </p>
 
@@ -38,6 +45,7 @@ Connect AI assistants and agents to the capabilities already on your phone: devi
 ## Contents
 
 - [Why termux-mcp](#why-termux-mcp)
+- [Compatible AI agents & clients](#compatible-ai-agents--clients)
 - [What you can do](#what-you-can-do)
 - [Tool modules](#tool-modules)
 - [How it fits](#how-it-fits)
@@ -72,6 +80,68 @@ Your phone already has a camera, sensors, storage, connectivity, applications an
 
 > **Important:** this is not unrestricted remote control. A tool is available only when its module is enabled, its policy allows the operation, and the required Android/Termux permissions and companion packages are present.
 
+## Compatible AI agents & clients
+
+Any client that speaks **MCP** (stdio or Streamable HTTP) can use termux-mcp. Point it at the local binary or at your authenticated HTTP / tunnel URL.
+
+<div align="center">
+<table>
+<tr>
+<td align="center" width="150"><img src="https://cdn.simpleicons.org/anthropic/191919" width="44" height="44" alt="Claude"><br/><b>Claude Code</b></td>
+<td align="center" width="150"><img src="https://cdn.simpleicons.org/openai/412991" width="44" height="44" alt="OpenAI"><br/><b>Codex CLI</b></td>
+<td align="center" width="150"><img src="https://cdn.simpleicons.org/googlegemini/8E75B2" width="44" height="44" alt="Gemini"><br/><b>Gemini CLI</b></td>
+<td align="center" width="150"><img src="https://cdn.simpleicons.org/cursor/000000" width="44" height="44" alt="Cursor"><br/><b>Cursor</b></td>
+</tr>
+<tr>
+<td align="center"><img src="https://cdn.simpleicons.org/visualstudiocode/007ACC" width="44" height="44" alt="VS Code"><br/><b>Cline</b></td>
+<td align="center"><img src="https://cdn.simpleicons.org/visualstudiocode/2EA44F" width="44" height="44" alt="Roo Code"><br/><b>Roo Code</b></td>
+<td align="center"><img src="https://cdn.simpleicons.org/opencode/FF5C00" width="44" height="44" alt="OpenCode"><br/><b>OpenCode</b></td>
+<td align="center"><img src="https://cdn.simpleicons.org/python/3776AB" width="44" height="44" alt="Aider"><br/><b>Aider</b></td>
+</tr>
+<tr>
+<td align="center"><img src="https://cdn.simpleicons.org/continue/1B1B1B" width="44" height="44" alt="Continue"><br/><b>Continue</b></td>
+<td align="center"><img src="https://cdn.simpleicons.org/zedindustries/0842A0" width="44" height="44" alt="Zed"><br/><b>Zed</b></td>
+<td align="center"><img src="https://cdn.simpleicons.org/jetbrains/000000" width="44" height="44" alt="JetBrains"><br/><b>JetBrains AI</b></td>
+<td align="center"><img src="https://cdn.simpleicons.org/discord/5865F2" width="44" height="44" alt="Discord"><br/><b>Discord bots</b></td>
+</tr>
+</table>
+
+<i>… plus Goose, Qwen Code, Kilo Code, Crush, Windsurf, Claude Desktop, ChatGPT (MCP), any OpenAI-compatible agent host, and custom MCP clients in Python / TypeScript / Go</i>
+
+</div>
+
+Most hosts only need a small MCP config that points at the local server or at your HTTP URL + bearer token.
+
+**stdio (same device):**
+
+```json
+{
+  "mcpServers": {
+    "termux": {
+      "command": "termux-mcp",
+      "args": ["serve", "stdio"]
+    }
+  }
+}
+```
+
+**HTTP / tunnel (laptop → phone):**
+
+```json
+{
+  "mcpServers": {
+    "termux": {
+      "url": "https://YOUR-TUNNEL.trycloudflare.com/mcp",
+      "headers": {
+        "Authorization": "Bearer YOUR_TOKEN"
+      }
+    }
+  }
+}
+```
+
+Examples live under `examples/python/`, `examples/typescript/` and `examples/clients/`.
+
 ## What you can do
 
 <div align="center">
@@ -96,12 +166,10 @@ Your phone already has a camera, sensors, storage, connectivity, applications an
 - **Shell controls** — command execution is disabled by default and requires an explicit allowlist when enabled.
 - **Background tasks** — launch, inspect and control supported detached tasks.
 - **Audit trail** — JSONL events with sensitive argument redaction.
-- **Multi-language clients** — examples for Python, TypeScript and common MCP hosts (Cursor, Claude, etc.).
+- **Multi-language clients** — examples for Python, TypeScript and common MCP hosts.
 - **Termux operations** — environment diagnostics, token management, tunnel startup and updates.
 
 ## Tool modules
-
-The tool registry groups capabilities by risk. The actual list exposed to a client depends on configuration and device support.
 
 | Module | Risk tier | Capabilities |
 |---|---|---|
@@ -118,8 +186,6 @@ The tool registry groups capabilities by risk. The actual list exposed to a clie
 \*Shell tools are registered as safe-tier but **disabled until** `exec.shell_allowed` and explicit allow patterns are set.
 
 ## How it fits
-
-Compared with ad-hoc scripts or unrestricted device bridges:
 
 | | Ad-hoc scripts | Unrestricted ADB/bridge | **termux-mcp** |
 |---|---|---|---|
@@ -141,15 +207,23 @@ Compared with ad-hoc scripts or unrestricted device bridges:
 
 ### Install
 
-**One-liner** (recommended):
+**One-liner** (recommended — installs into Termux, preserves an existing config):
 
 ```bash
 curl -fsSL https://github.com/zema-tech/termux-mcp/raw/main/scripts/install.sh | bash
 ```
 
-The installer checks the Termux environment, verifies required packages and the Termux:API bridge, installs a matching release binary (or builds from source), preserves an existing configuration and can offer optional integrations such as `cloudflared`.
+Prefer to read before you pipe to bash? See [scripts/install.sh](scripts/install.sh). Re-running is safe: configuration is kept and the binary updates to the latest release.
 
-Prefer to inspect first? Read [scripts/install.sh](scripts/install.sh).
+**From releases:** download a prebuilt binary from [GitHub Releases](https://github.com/zema-tech/termux-mcp/releases/latest), place it on `PATH`, then run `termux-mcp doctor`.
+
+**From source:**
+
+```bash
+git clone https://github.com/zema-tech/termux-mcp.git
+cd termux-mcp
+go build -o termux-mcp ./cmd/termux-mcp
+```
 
 ### Start the server
 
@@ -176,6 +250,8 @@ Use `--config PATH` with supported commands to select another configuration file
 ## Connect your AI client
 
 ### Local · stdio
+
+For an MCP client running in the same Termux environment (or with the binary on `PATH`):
 
 ```json
 {
@@ -218,10 +294,6 @@ termux-mcp tunnel start
 ```
 
 The command prints a public HTTPS URL after checking that the local HTTP server is listening. Remote access requires authentication: configure a static token with `auth.require: true`, or enable OAuth.
-
-### Multi-language examples
-
-See `examples/python/`, `examples/typescript/` and client snippets under `examples/clients/` for stdio/HTTP wiring in common hosts.
 
 ## Local, LAN and remote access
 
@@ -372,6 +444,14 @@ Issues and PRs welcome. Please:
 4. Document user-facing tool or config changes in the relevant `docs/` page.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+### Contributors
+
+Maintained by [@zema-tech](https://github.com/zema-tech). Contributions of all sizes are welcome — security reviews, new Termux tool adapters, client examples and docs fixes.
+
+<p>
+  <a href="https://github.com/zema-tech"><img src="https://images.weserv.nl/?url=github.com/zema-tech.png&w=48&h=48&fit=cover&mask=circle" width="48" height="48" alt="@zema-tech" /></a>
+</p>
 
 ## License
 
