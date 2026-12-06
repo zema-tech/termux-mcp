@@ -25,7 +25,11 @@ Connect AI assistants and agents to the capabilities already on your phone: devi
 
 [**Documentation**](#documentation) · [**Report a bug**](https://github.com/zema-tech/termux-mcp/issues) · [**Contribute**](CONTRIBUTING.md)
 
-[![termux-mcp demo](https://img.youtube.com/vi/nLKPv9LPL1Y/maxresdefault.jpg)](https://youtu.be/nLKPv9LPL1Y)
+<p align="center">
+  <img src="assets/termux-mcp-hero.svg" alt="termux-mcp connects an AI client to Android device tools through a secure MCP bridge" width="100%">
+</p>
+
+<p align="center"><sub>Android · Termux · Go · Model Context Protocol · Permission-controlled device access</sub></p>
 
 <sub>Go · Android · Termux:API · Model Context Protocol</sub>
 
