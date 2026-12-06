@@ -14,6 +14,7 @@ import (
 
 	"termux-mcp/internal/config"
 	"termux-mcp/internal/registry"
+	"termux-mcp/internal/security"
 	"termux-mcp/internal/tools/kit"
 )
 
@@ -133,8 +134,10 @@ func runScript(k *kit.Kit) server.ToolHandlerFunc {
 		if err != nil {
 			return kit.ResultError("%v", err), nil
 		}
+		stdout, _ := security.RedactText(res.Stdout)
+		stderr, _ := security.RedactText(res.Stderr)
 		return kit.ResultJSON(map[string]any{
-			"runtime": runtime, "exit_code": res.ExitCode, "stdout": res.Stdout, "stderr": res.Stderr,
+			"runtime": runtime, "exit_code": res.ExitCode, "stdout": stdout, "stderr": stderr,
 		}), nil
 	}
 }
