@@ -134,7 +134,15 @@ func effectivePolicy(k *kit.Kit) server.ToolHandlerFunc {
 				byTier[string(t.Meta.Tier)]++
 			}
 		}
+		st := security.Global.GetStatus(&k.Cfg.Security)
 		return kit.ResultJSON(map[string]any{
+			"hard_mode":                       k.Cfg.Security.HardMode,
+			"require_confirm_dangerous":       k.Cfg.Security.RequireConfirmDangerous || k.Cfg.Security.HardMode,
+			"require_elevation_dangerous":     k.Cfg.Security.RequireElevationDangerous || k.Cfg.Security.HardMode,
+			"elevation_active":                st.Elevated,
+			"elevation_seconds_remaining":     st.SecondsRemaining,
+			"ui_package_allowlist":            k.Cfg.Security.UIPackageAllowlist,
+			"max_dangerous_per_hour":          k.Cfg.Security.MaxDangerousPerHour,
 			"enable_sensitive":                k.Cfg.Tools.EnableSensitive,
 			"enable_dangerous":                k.Cfg.Tools.EnableDangerous,
 			"file_roots":                      k.Cfg.Tools.FileRoots,
@@ -146,10 +154,10 @@ func effectivePolicy(k *kit.Kit) server.ToolHandlerFunc {
 			"shell_allowed":                   k.Cfg.Exec.ShellAllowed,
 			"shell_allow_patterns":            k.Cfg.Exec.ShellAllowPatterns,
 			"shell_deny_patterns":             k.Cfg.Exec.ShellDenyPatterns,
-			"tools_enabled":                   enabled,
-			"tools_by_tier":                   byTier,
-			"audit_enabled":                   k.Cfg.Audit.Enabled,
-			"audit_path":                      k.Audit.Path(),
+			"tools_enabled":                  enabled,
+			"tools_by_tier":                  byTier,
+			"audit_enabled":                  k.Cfg.Audit.Enabled,
+			"audit_path":                     k.Audit.Path(),
 		}), nil
 	}
 }
@@ -174,11 +182,12 @@ func auditTail(k *kit.Kit) server.ToolHandlerFunc {
 	}
 }
 
-
 func requestElevation(k *kit.Kit) server.ToolHandlerFunc {
 	return func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		args, _ := req.Params.Arguments.(map[string]any)
-		if args == nil { args = map[string]any{} }
+		if args == nil {
+			args = map[string]any{}
+		}
 		confirm := false
 		switch v := args["confirm"].(type) {
 		case bool:
@@ -196,9 +205,11 @@ func requestElevation(k *kit.Kit) server.ToolHandlerFunc {
 		}
 		st := security.Global.GetStatus(&k.Cfg.Security)
 		return kit.ResultJSON(map[string]any{
-			"elevated": st.Elevated, "elevated_until": st.ElevatedUntil,
-			"seconds_remaining": st.SecondsRemaining, "reason": reason,
-			"note": "Dangerous tools still require confirm=true on each call when hard_mode is on.",
+			"elevated":          st.Elevated,
+			"elevated_until":    st.ElevatedUntil,
+			"seconds_remaining": st.SecondsRemaining,
+			"reason":            reason,
+			"note":              "Dangerous tools still require confirm=true on each call when hard_mode is on.",
 		}), nil
 	}
 }
@@ -207,12 +218,14 @@ func elevationStatus(k *kit.Kit) server.ToolHandlerFunc {
 	return func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		st := security.Global.GetStatus(&k.Cfg.Security)
 		return kit.ResultJSON(map[string]any{
-			"elevated": st.Elevated, "elevated_until": st.ElevatedUntil,
-			"seconds_remaining": st.SecondsRemaining,
-			"dangerous_hour_used": st.DangerousHourUsed, "dangerous_hour_max": st.DangerousHourMax,
-			"hard_mode": k.Cfg.Security.HardMode,
-			"require_confirm_dangerous": k.Cfg.Security.RequireConfirmDangerous,
-			"require_elevation_dangerous": k.Cfg.Security.RequireElevationDangerous,
+			"elevated":                     st.Elevated,
+			"elevated_until":               st.ElevatedUntil,
+			"seconds_remaining":            st.SecondsRemaining,
+			"dangerous_hour_used":          st.DangerousHourUsed,
+			"dangerous_hour_max":           st.DangerousHourMax,
+			"hard_mode":                    k.Cfg.Security.HardMode,
+			"require_confirm_dangerous":    k.Cfg.Security.RequireConfirmDangerous,
+			"require_elevation_dangerous":  k.Cfg.Security.RequireElevationDangerous,
 		}), nil
 	}
 }
