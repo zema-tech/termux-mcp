@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"termux-mcp/internal/security"
 )
 
 // Entry is one audited tool invocation.
@@ -106,6 +108,7 @@ func (l *Logger) Tail(maxLines int, toolFilter string) ([]Entry, error) {
 		}
 		entries = append(entries, e)
 	}
+	// reverse to oldest-first
 	for i, j := 0, len(entries)-1; i < j; i, j = i+1, j-1 {
 		entries[i], entries[j] = entries[j], entries[i]
 	}
@@ -147,10 +150,15 @@ func Redact(args map[string]any) map[string]any {
 		case string:
 			if sensitive {
 				out[k] = "[REDACTED]"
-			} else if len(val) > maxValueLen {
-				out[k] = val[:maxValueLen] + "…"
 			} else {
-				out[k] = val
+				red, found := security.RedactText(val)
+				if found {
+					out[k] = red
+				} else if len(val) > maxValueLen {
+					out[k] = val[:maxValueLen] + "…"
+				} else {
+					out[k] = val
+				}
 			}
 		default:
 			if sensitive {
