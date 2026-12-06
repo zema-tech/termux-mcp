@@ -189,6 +189,36 @@ func checkPath(k *kit.Kit, p string, write bool) error {
 	return nil
 }
 
+
+func blockSymlinkWrite(k *kit.Kit, p string) error {
+	if k == nil || !k.Cfg.Security.HardMode || !k.Cfg.Security.BlockSymlinkWrites {
+		return nil
+	}
+	fi, err := os.Lstat(p)
+	if err != nil {
+		if os.IsNotExist(err) {
+			dir := filepath.Dir(p)
+			for i := 0; i < 32; i++ {
+				if dir == "/" || dir == "." { break }
+				li, err := os.Lstat(dir)
+				if err != nil { break }
+				if li.Mode()&os.ModeSymlink != 0 {
+					return fmt.Errorf("refusing write via symlinked path component %q (security.block_symlink_writes)", dir)
+				}
+				parent := filepath.Dir(dir)
+				if parent == dir { break }
+				dir = parent
+			}
+			return nil
+		}
+		return err
+	}
+	if fi.Mode()&os.ModeSymlink != 0 {
+		return fmt.Errorf("refusing write to symlink %q (security.block_symlink_writes)", p)
+	}
+	return nil
+}
+
 // Resolve cleans raw, makes it absolute, resolves existing symlinks along the
 // path, and verifies the result stays inside one of the allowed roots.
 func Resolve(raw string, roots []string) (string, error) {
@@ -352,6 +382,9 @@ func writeFile(k *kit.Kit) server.ToolHandlerFunc {
 		if err := checkPath(k, p, true); err != nil {
 			return kit.ResultError("%v", err), nil
 		}
+		if err := blockSymlinkWrite(k, p); err != nil {
+			return kit.ResultError("%v", err), nil
+		}
 		if int64(len(content)) > k.Cfg.Exec.MaxOutputBytes {
 			return kit.ResultError("content too large (%d bytes, cap %d)", len(content), k.Cfg.Exec.MaxOutputBytes), nil
 		}
@@ -388,6 +421,9 @@ func writeFileBase64(k *kit.Kit) server.ToolHandlerFunc {
 			return kit.ResultError("%v", err), nil
 		}
 		if err := checkPath(k, p, true); err != nil {
+			return kit.ResultError("%v", err), nil
+		}
+		if err := blockSymlinkWrite(k, p); err != nil {
 			return kit.ResultError("%v", err), nil
 		}
 		data, err := base64.StdEncoding.DecodeString(b64)
