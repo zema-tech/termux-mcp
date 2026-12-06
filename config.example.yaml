@@ -63,3 +63,16 @@ audit:
 logging:
   level: info
   json: false
+
+
+# Defense-in-depth: applies EVEN when enable_sensitive / enable_dangerous are true.
+security:
+  hard_mode: true
+  require_confirm_dangerous: true
+  require_confirm_sensitive: false
+  require_elevation_dangerous: true
+  elevation_ttl_seconds: 300
+  elevation_secret: ""
+  ui_package_allowlist: []
+  max_dangerous_per_hour: 60
+  block_symlink_writes: true
