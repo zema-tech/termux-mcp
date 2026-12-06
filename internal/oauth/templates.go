@@ -88,9 +88,9 @@ code{font-size:.85em;color:#8ab4f8}
       <input type="hidden" name="code_challenge_method" value="{{CODE_CHALLENGE_METHOD}}">
       <input type="hidden" name="scope" value="{{SCOPE}}">
       <div class="token-box">
-        <div class="token-title">Bearer token (opzionale)</div>
-        <p class="token-help">Se hai un <code>auth.token</code> statico, incollalo qui per confermare. L&rsquo;agente approvato userà l&rsquo;access token OAuth; il bearer statico resta valido in parallelo per i client che lo inviano come <code>Authorization: Bearer</code>.</p>
-        <input class="token-input" type="password" name="bearer_token" placeholder="Incolla bearer token…" autocomplete="off" spellcheck="false">
+        <div class="token-title">Bearer token <span id="tok-req">{{TOKEN_REQUIRED}}</span></div>
+        <p class="token-help">Incolla il valore di <code>auth.token</code> da <code>config.yaml</code> (senza prefisso <code>Bearer</code>). Se configurato sul server, è <strong>obbligatorio</strong> per Approve. Dopo Approve il client riceve un access token OAuth (24h).</p>
+        <input class="token-input" type="password" name="bearer_token" placeholder="Incolla auth.token…" autocomplete="off" spellcheck="false" {{TOKEN_REQUIRED}}>
       </div>
       <div class="actions">
         <button class="deny" type="submit" name="decision" value="deny">Deny</button>
