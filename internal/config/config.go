@@ -16,12 +16,13 @@ import (
 
 // Config is the full server configuration tree.
 type Config struct {
-	Server  ServerConfig  `yaml:"server"`
-	Auth    AuthConfig    `yaml:"auth"`
-	Tools   ToolsConfig   `yaml:"tools"`
-	Exec    ExecConfig    `yaml:"exec"`
-	Audit   AuditConfig   `yaml:"audit"`
-	Logging LoggingConfig `yaml:"logging"`
+	Server   ServerConfig   `yaml:"server"`
+	Auth     AuthConfig     `yaml:"auth"`
+	Tools    ToolsConfig    `yaml:"tools"`
+	Exec     ExecConfig     `yaml:"exec"`
+	Audit    AuditConfig    `yaml:"audit"`
+	Logging  LoggingConfig  `yaml:"logging"`
+	Security SecurityConfig `yaml:"security"`
 }
 
 type ServerConfig struct {
@@ -71,6 +72,19 @@ type LoggingConfig struct {
 	JSON  bool   `yaml:"json"`
 }
 
+// SecurityConfig is defense-in-depth applied even when sensitive/dangerous tiers are enabled.
+type SecurityConfig struct {
+	HardMode                  bool     `yaml:"hard_mode"`
+	RequireConfirmDangerous   bool     `yaml:"require_confirm_dangerous"`
+	RequireConfirmSensitive   bool     `yaml:"require_confirm_sensitive"`
+	RequireElevationDangerous bool     `yaml:"require_elevation_dangerous"`
+	ElevationTTLSeconds       int      `yaml:"elevation_ttl_seconds"`
+	ElevationSecret           string   `yaml:"elevation_secret"`
+	UIPackageAllowlist        []string `yaml:"ui_package_allowlist"`
+	MaxDangerousPerHour       int      `yaml:"max_dangerous_per_hour"`
+	BlockSymlinkWrites        bool     `yaml:"block_symlink_writes"`
+}
+
 // Default returns a safe, conservative configuration.
 func Default() *Config {
 	c := &Config{}
@@ -90,6 +104,13 @@ func Default() *Config {
 	c.Audit.Enabled = true
 	c.Audit.Dir = defaultDataDir()
 	c.Logging.Level = "info"
+	c.Security.HardMode = true
+	c.Security.RequireConfirmDangerous = true
+	c.Security.RequireConfirmSensitive = false
+	c.Security.RequireElevationDangerous = true
+	c.Security.ElevationTTLSeconds = 300
+	c.Security.MaxDangerousPerHour = 60
+	c.Security.BlockSymlinkWrites = true
 	return c
 }
 
@@ -303,7 +324,18 @@ func (c *Config) Validate() error {
 	if c.Exec.ShellAllowed && len(c.Exec.ShellAllowPatterns) == 0 {
 		return fmt.Errorf("exec.shell_allowed=true requires at least one explicit exec.shell_allow_pattern")
 	}
-
+	if c.Security.ElevationTTLSeconds < 0 {
+		return fmt.Errorf("security.elevation_ttl_seconds must be >= 0")
+	}
+	if c.Security.ElevationTTLSeconds == 0 {
+		c.Security.ElevationTTLSeconds = 300
+	}
+	if c.Security.ElevationTTLSeconds > 3600 {
+		return fmt.Errorf("security.elevation_ttl_seconds must be <= 3600 (1h)")
+	}
+	if c.Security.MaxDangerousPerHour < 0 {
+		return fmt.Errorf("security.max_dangerous_per_hour must be >= 0")
+	}
 	return nil
 }
 
@@ -330,5 +362,8 @@ func (c *Config) IsNonLoopback() bool {
 func (c *Config) Sanitized() *Config {
 	cp := *c
 	cp.Auth.Token = ""
+	if cp.Security.ElevationSecret != "" {
+		cp.Security.ElevationSecret = "[REDACTED]"
+	}
 	return &cp
 }
