@@ -49,6 +49,12 @@ func New() *Registry {
 }
 
 // Register adds a tool; duplicate names are rejected.
+//
+// MCP clients (Grok, Claude, ChatGPT Apps, Composio) use tool annotations to
+// label risk and sometimes to filter the catalog. mcp-go defaults omit
+// explicit hints, which serializes as destructiveHint=true for every tool
+// (including ping). We fill annotations from the permission tier unless the
+// definition already set them.
 func (r *Registry) Register(def mcp.Tool, h server.ToolHandlerFunc, m Meta) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -58,8 +64,63 @@ func (r *Registry) Register(def mcp.Tool, h server.ToolHandlerFunc, m Meta) erro
 	if m.Timeout <= 0 {
 		m.Timeout = 120 * time.Second
 	}
+	applyTierAnnotations(&def, m.Tier)
 	r.tools[def.Name] = Tool{Def: def, Handler: h, Meta: m}
 	return nil
+}
+
+func boolPtr(v bool) *bool { return &v }
+
+// applyTierAnnotations sets MCP ToolAnnotation hints from the permission tier
+// when the tool definition did not already provide them.
+func applyTierAnnotations(def *mcp.Tool, tier Tier) {
+	a := def.Annotations
+	switch tier {
+	case TierSafe:
+		// Prefer read-only + non-destructive so safe tools are not hidden or
+		// confirmation-blocked by strict clients. A few safe tools do write
+		// (brightness, vibrate); that is still lower risk than shell/UI.
+		if a.ReadOnlyHint == nil {
+			a.ReadOnlyHint = boolPtr(true)
+		}
+		if a.DestructiveHint == nil {
+			a.DestructiveHint = boolPtr(false)
+		}
+		if a.OpenWorldHint == nil {
+			a.OpenWorldHint = boolPtr(true)
+		}
+		if a.IdempotentHint == nil {
+			a.IdempotentHint = boolPtr(true)
+		}
+	case TierSensitive:
+		if a.ReadOnlyHint == nil {
+			a.ReadOnlyHint = boolPtr(false)
+		}
+		if a.DestructiveHint == nil {
+			a.DestructiveHint = boolPtr(false)
+		}
+		if a.OpenWorldHint == nil {
+			a.OpenWorldHint = boolPtr(true)
+		}
+	case TierDangerous:
+		if a.ReadOnlyHint == nil {
+			a.ReadOnlyHint = boolPtr(false)
+		}
+		if a.DestructiveHint == nil {
+			a.DestructiveHint = boolPtr(true)
+		}
+		if a.OpenWorldHint == nil {
+			a.OpenWorldHint = boolPtr(true)
+		}
+	default:
+		if a.ReadOnlyHint == nil {
+			a.ReadOnlyHint = boolPtr(false)
+		}
+		if a.DestructiveHint == nil {
+			a.DestructiveHint = boolPtr(true)
+		}
+	}
+	def.Annotations = a
 }
 
 // Get returns a tool by name.
