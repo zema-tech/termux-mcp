@@ -11,6 +11,7 @@ import (
 
 	"termux-mcp/internal/audit"
 	"termux-mcp/internal/registry"
+	"termux-mcp/internal/security"
 	"termux-mcp/internal/tools/kit"
 	"termux-mcp/internal/version"
 )
@@ -50,6 +51,24 @@ func All(k *kit.Kit) []registry.Tool {
 			mcp.WithNumber("limit", mcp.Description("Max entries (default 50, max 200)"), mcp.Min(1)),
 			mcp.WithString("tool", mcp.Description("Optional substring filter on tool name"))),
 			Handler: auditTail(k),
+			Meta:    registry.Meta{Module: "utility", Tier: registry.TierSafe}},
+
+		{Def: mcp.NewTool("request_elevation",
+			mcp.WithDescription("Start a short time-boxed elevation so dangerous tools can run under hard_mode. Requires confirm=true; if security.elevation_secret is set, pass secret too."),
+			mcp.WithBoolean("confirm", mcp.Description("Must be true to elevate")),
+			mcp.WithString("secret", mcp.Description("Elevation PIN when security.elevation_secret is set")),
+			mcp.WithString("reason", mcp.Description("Optional reason"))),
+			Handler: requestElevation(k),
+			Meta:    registry.Meta{Module: "utility", Tier: registry.TierSafe}},
+
+		{Def: mcp.NewTool("elevation_status",
+			mcp.WithDescription("Show whether elevation is active and remaining seconds.")),
+			Handler: elevationStatus(k),
+			Meta:    registry.Meta{Module: "utility", Tier: registry.TierSafe}},
+
+		{Def: mcp.NewTool("revoke_elevation",
+			mcp.WithDescription("Immediately revoke any active elevation.")),
+			Handler: revokeElevation(k),
 			Meta:    registry.Meta{Module: "utility", Tier: registry.TierSafe}},
 	}
 }
@@ -152,5 +171,55 @@ func auditTail(k *kit.Kit) server.ToolHandlerFunc {
 			entries = []audit.Entry{}
 		}
 		return kit.ResultJSON(map[string]any{"count": len(entries), "path": k.Audit.Path(), "entries": entries}), nil
+	}
+}
+
+
+func requestElevation(k *kit.Kit) server.ToolHandlerFunc {
+	return func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		args, _ := req.Params.Arguments.(map[string]any)
+		if args == nil { args = map[string]any{} }
+		confirm := false
+		switch v := args["confirm"].(type) {
+		case bool:
+			confirm = v
+		case string:
+			confirm = v == "true" || v == "1" || v == "yes"
+		}
+		if !confirm {
+			return kit.ResultError("set confirm=true to request elevation"), nil
+		}
+		secret := kit.StrArg(req, "secret")
+		reason := kit.StrArg(req, "reason")
+		if err := security.Global.Elevate(&k.Cfg.Security, secret, reason); err != nil {
+			return kit.ResultError("%v", err), nil
+		}
+		st := security.Global.GetStatus(&k.Cfg.Security)
+		return kit.ResultJSON(map[string]any{
+			"elevated": st.Elevated, "elevated_until": st.ElevatedUntil,
+			"seconds_remaining": st.SecondsRemaining, "reason": reason,
+			"note": "Dangerous tools still require confirm=true on each call when hard_mode is on.",
+		}), nil
+	}
+}
+
+func elevationStatus(k *kit.Kit) server.ToolHandlerFunc {
+	return func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		st := security.Global.GetStatus(&k.Cfg.Security)
+		return kit.ResultJSON(map[string]any{
+			"elevated": st.Elevated, "elevated_until": st.ElevatedUntil,
+			"seconds_remaining": st.SecondsRemaining,
+			"dangerous_hour_used": st.DangerousHourUsed, "dangerous_hour_max": st.DangerousHourMax,
+			"hard_mode": k.Cfg.Security.HardMode,
+			"require_confirm_dangerous": k.Cfg.Security.RequireConfirmDangerous,
+			"require_elevation_dangerous": k.Cfg.Security.RequireElevationDangerous,
+		}), nil
+	}
+}
+
+func revokeElevation(k *kit.Kit) server.ToolHandlerFunc {
+	return func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		security.Global.Revoke()
+		return kit.ResultJSON(map[string]any{"elevated": false, "revoked": true}), nil
 	}
 }
