@@ -21,51 +21,40 @@ auth:
   oauth: true
   # Optional fixed public URL (e.g. https://xxx.trycloudflare.com).
   # If empty, inferred from Host / X-Forwarded-* headers.
+  # With rotating trycloudflare URLs, leave empty OR update on each tunnel start.
   public_base: ""
+  # Registered OAuth clients are persisted under audit.dir/oauth-clients.json
+  # so Approve still works after termux-mcp restarts.
 
 tools:
-  # opt-in tiers: dangerous and sensitive tools are OFF by default
   enable_sensitive: false
   enable_dangerous: false
-  # per-tool allow/deny overrides (tool names)
   allow: []
   deny: []
-  # file sandbox roots for Module E (files). Defaults: $HOME and /sdcard
   file_roots:
     - /sdcard
-  # roots that allow only read/list (writes, moves, deletes refused)
   file_readonly_roots: []
-  # regex patterns; any matching path is always rejected (applied after root check)
-  # examples: [".*\\.ssh/.*", ".*/\\.gnupg/.*", ".*/passwords\\.txt"]
   file_deny_patterns: []
-  # hard cap for read_file content (0 = use exec.max_output_bytes)
   max_read_bytes: 0
-  # octal mode for newly written files (default secure 0600)
   write_file_mode: "0600"
   rate_limit_dangerous_per_minute: 0
 
 exec:
   default_timeout_seconds: 30
-  max_output_bytes: 1048576   # 1 MiB per command output
-  # shell execution is opt-in. Enable only with a narrow, reviewed allowlist.
+  max_output_bytes: 1048576
   shell_allowed: false
   shell_allow_patterns: []
-  shell_deny_patterns: []       # e.g. ["rm -rf", "shutdown", "reboot"]
-  # background task logs (Module I): per-stream cap kept on disk
-  max_task_log_bytes: 8388608   # 8 MiB per stream
+  shell_deny_patterns: []
+  max_task_log_bytes: 8388608
 
 audit:
   enabled: true
-  # Defaults to $PREFIX/var/lib/termux-mcp on Termux (JSONL audit trail);
-  # an explicit path here always wins.
   dir: ""
 
 logging:
   level: info
   json: false
 
-
-# Defense-in-depth: applies EVEN when enable_sensitive / enable_dangerous are true.
 security:
   hard_mode: true
   require_confirm_dangerous: true
