@@ -58,6 +58,7 @@ func allowDangerous(limitPerMin int) bool {
 // every handler with audit logging.
 func BuildMCP(reg *registry.Registry, cfg *config.Config, al *audit.Logger) *mcpgo.MCPServer {
 	srv := mcpgo.NewMCPServer(version.Name, version.Version,
+		mcpgo.WithToolCapabilities(true),
 		mcpgo.WithInstructions("Termux MCP server. Grants access to device, SMS, media, files, clipboard and (opt-in) shell/UI tools."),
 	)
 	var tools []mcpgo.ServerTool
@@ -105,7 +106,14 @@ func RunStdio(s *mcpgo.MCPServer) error {
 
 // RunHTTP serves MCP over Streamable HTTP behind auth and logging middleware.
 func RunHTTP(s *mcpgo.MCPServer, cfg *config.Config, mgr *tasks.Manager) error {
-	mcpHandler := mcpgo.NewStreamableHTTPServer(s)
+	// Stateless Streamable HTTP: required behind Cloudflare quick tunnels and
+	// multi-edge clients (Grok/Claude). Stateful mode binds tools/list to an
+	// in-memory Mcp-Session-Id that is often lost across tunnel hops → empty
+	// tool lists after a successful OAuth handshake.
+	mcpHandler := mcpgo.NewStreamableHTTPServer(s,
+		mcpgo.WithEndpointPath("/mcp"),
+		mcpgo.WithStateLess(true),
+	)
 
 	var oauthSrv *oauth.Server
 	if cfg.Auth.OAuth {
@@ -128,6 +136,7 @@ func RunHTTP(s *mcpgo.MCPServer, cfg *config.Config, mgr *tasks.Manager) error {
 			"version":        version.Version,
 			"uptime_seconds": int64(time.Since(started).Seconds()),
 			"oauth":          cfg.Auth.OAuth,
+			"transport":      "streamable-http-stateless",
 		})
 	})
 	if oauthSrv != nil {
@@ -145,6 +154,7 @@ func RunHTTP(s *mcpgo.MCPServer, cfg *config.Config, mgr *tasks.Manager) error {
 		oauthValidator = oauthSrv
 	}
 	h = auth.RequireBearer(h, cfg.Auth.Token, cfg.Auth.Require, oauthValidator)
+	h = withCORS(h)
 	h = withLogging(h)
 
 	srv := &http.Server{
@@ -152,7 +162,7 @@ func RunHTTP(s *mcpgo.MCPServer, cfg *config.Config, mgr *tasks.Manager) error {
 		Handler:           h,
 		ReadHeaderTimeout: 10 * time.Second,
 	}
-	slog.Info("http server listening", "addr", cfg.HTTPAddr())
+	slog.Info("http server listening", "addr", cfg.HTTPAddr(), "mcp", "stateless streamable-http")
 	if err := srv.ListenAndServe(); err != nil {
 		return fmt.Errorf("http server: %w", err)
 	}
@@ -165,6 +175,23 @@ func withMaxBody(next http.Handler, max int64) http.Handler {
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, max)
+		next.ServeHTTP(w, r)
+	})
+}
+
+// withCORS allows browser-based MCP clients and preflight OPTIONS through
+// tunnels. Credentials stay on Authorization headers (not cookies).
+func withCORS(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, Accept, Mcp-Session-Id, Mcp-Protocol-Version, Last-Event-ID")
+		w.Header().Set("Access-Control-Expose-Headers", "Mcp-Session-Id, Mcp-Protocol-Version")
+		w.Header().Set("Access-Control-Max-Age", "600")
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
 		next.ServeHTTP(w, r)
 	})
 }
