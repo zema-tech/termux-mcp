@@ -1,1 +1,173 @@
-Ly8gUGFja2FnZSBzZXJ2ZXIgd2lyZXMgdGhlIHJlZ2lzdHJ5IGludG8gYW4gbWNwLWdvIE1DUFNlcnZlciBhbmQgZXhwb3NlcwovLyBzdGRpbyBhbmQgU3RyZWFtYWJsZSBIVFRQIGVudHJ5cG9pbnRzIHdpdGggYXVkaXQgKyBhdXRoIG1pZGRsZXdhcmUuCnBhY2thZ2Ugc2VydmVyCgppbXBvcnQgKAoJImNvbnRleHQiCgkiZW5jb2RpbmcvanNvbiIKCSJmbXQiCgkibG9nL3Nsb2ciCgkibmV0L2h0dHAiCgkic3luYyIKCSJ0aW1lIgoKCW1jcCAiZ2l0aHViLmNvbS9tYXJrM2xhYnMvbWNwLWdvL21jcCIKCW1jcGdvICJnaXRodWIuY29tL21hcmszbGFicy9tY3AtZ28vc2VydmVyIgoKCSJ0ZXJtdXgtbWNwL2ludGVybmFsL2F1ZGl0IgoJInRlcm11eC1tY3AvaW50ZXJuYWwvYXV0aCIKCSJ0ZXJtdXgtbWNwL2ludGVybmFsL2NvbmZpZyIKCSJ0ZXJtdXgtbWNwL2ludGVybmFsL29hdXRoIgoJInRlcm11eC1tY3AvaW50ZXJuYWwvcmVnaXN0cnkiCgkidGVybXV4LW1jcC9pbnRlcm5hbC9zZWN1cml0eSIKCSJ0ZXJtdXgtbWNwL2ludGVybmFsL3Rhc2tzIgoJInRlcm11eC1tY3AvaW50ZXJuYWwvdmVyc2lvbiIKKQoKdmFyIHN0YXJ0ZWQgPSB0aW1lLk5vdygpCgp2YXIgKAoJZGFuZ2Vyb3VzTXUgICAgc3luYy5NdXRleAoJZGFuZ2Vyb3VzQ2FsbHMgW110aW1lLlRpbWUKKQoKZnVuYyBhbGxvd0Rhbmdlcm91cyhsaW1pdFBlck1pbiBpbnQpIGJvb2wgewoJaWYgbGltaXRQZXJNaW4gPD0gMCB7CgkJcmV0dXJuIHRydWUKCX0KCWRhbmdlcm91c011LkxvY2soKQoJZGVmZXIgZGFuZ2Vyb3VzTXUuVW5sb2NrKCkKCW5vdyA6PSB0aW1lLk5vdygpCgljdXRvZmYgOj0gbm93LkFkZCgtIS10aW1lLk1pbnV0ZSkKCWtlcHQgOj0gZGFuZ2Vyb3VzQ2FsbHNbOjBdCglmb3IgXywgdCA6PSByYW5nZSBkYW5nZXJvdXNDYWxscyB7CgkJaWYgdC5BZnRlcihjdXRvZmYpIHsKCQkJa2VwdCA9IGFwcGVuZChrZXB0LCB0KQoJCX0KCX0KCWRhbmdlcm91c0NhbGxzID0ga2VwdAoJaWYgbGVuKGRhbmdlcm91c0NhbGxzKSA+PSBsaW1pdFBlck1pbiB7CgkJcmV0dXJuIGZhbHNlCgl9CglkYW5nZXJvdXNDYWxscyA9IGFwcGVuZChkYW5nZXJvdXNDYWxscywgbm93KQoJcmV0dXJuIHRydWUKfQoKLy8gQnVpbGRNQ1AgY29uc3RydWN0cyB0aGUgTUNQU2VydmVyIGZyb20gdGhlIGZpbHRlcmVkIHJlZ2lzdHJ5LCB3cmFwcGluZwo vLyBldmVyeSBoYW5kbGVyIHdpdGggYXVkaXQgbG9nZ2luZy4KZnVuYyBCdWlsZE1DUChyZWcgKnJlZ2lzdHJ5LlJlZ2lzdHJ5LCBjZmcgKmNvbmZpZy5Db25maWcsIGFsICphdWRpdC5Mb2dnZXIpICptY3Bnby5NQ1BTZXJ2ZXIgewoJc3J2IDo9IG1jcGdvLk5ld01DUFNlcnZlcih2ZXJzaW9uLk5hbWUsIHZlcnNpb24uVmVyc2lvbiwKCQltY3Bnby5XaXRoSW5zdHJ1Y3Rpb25zKCJUZXJtdXggTUNQIHNlcnZlci4gR3JhbnRzIGFjY2VzcyB0byBkZXZpY2UsIFNNUywgbWVkaWEsIGZpbGVzLCBjbGlwYm9hcmQgYW5kIChvcHQtaW4pIHNoZWxsL1VJIHRvb2xzLiIpLAoJKQoJdmFyIHRvb2xzIFtdbWNwZ28uU2VydmVyVG9vbAoJZm9yIF8sIHQgOj0gcmFuZ2UgcmVnLkZpbHRlcmVkKCZjZmcuVG9vbHMpIHsKCQloIDo9IHQuSGFuZGxlcgoJCXRpZXIgOj0gdC5NZXRhLlRpZXIKCQl3cmFwcGVkIDo9IGZ1bmMoY3R4IGNvbnRleHQuQ29udGV4dCwgcmVxIG1jcC5DYWxsVG9vbFJlcXVlc3QpICgqbWNwLkNhbGxUb29sUmVzdWx0LCBlcnJvcikgewoJCQlhcmdzLCBfIDo9IHJlcS5QYXJhbXMuQXJndW1lbnRzLiggbWFwW3N0cmluZ11hbnkpCgkJCWlmIGFyZ3MgPT0gbmlsIHsKCQkJCWFyZ3MgPSBtYXBbc3RyaW5nXWFueXt9CgkJCX0KCQkJaWYgZXJyIDo9IHNlY3VyaXR5Lkdsb2JhbC5DaGVjaygmY2ZnLlNlY3VyaXR5LCB0aWVyLCByZXEuUGFyYW1zLk5hbWUsIGFyZ3MpOyBlcnIgIT0gbmlsIHsKCQkJCXJldHVybiBtY3AuTmV3VG9vbFJlc3VsdEVycm9yZigiJXY iLCBlcnIpLCBuaWwKCQkJfQoJCQlpZiB0aWVyID09IHJlZ2lzdHJ5LlRpZXJEYW5nZXJvdXMgJiYgIWFsbG93RGFuZ2Vyb3VzKGNmZy5Ub29scy5SYXRlTGltaXREYW5nZXJvdXNQZXJNaW51dGUpIHsKCQkJCXJldHVybiBtY3AuTmV3VG9vbFJlc3VsdEVycm9yZigi cmF0ZSBsaW1pdDogdG9vIG1hbnkgZGFuZ2Vyb3VzIHRvb2wgY2FsbHMgcGVyIG1pbnV0ZSIpLCBuaWwKCQkJfQoJCQlzdGFydCA6PSB0aW1lLk5vdygpCgkJCXJlcywgZXJyIDo9IGgoY3R4LCByZXEpCgkJCWUgOj0gYXVkaXQuRW50cnl7CgkJCQlUaW1lOiAgICAgICB0aW1lLk5vdygpLAoJCQkJQ2FsbGVyOiAgICAgIm1jcCIsCgkJCQlUb29sOiAgICAgICByZXEuUGFyYW1zLk5hbWUsCgkJCQlBcmdzOiAgICAgICBhcmdzLAoJCQkJRHVyYXRpb25NUzogdGltZS5TaW5jZShzdGFydCkuTWlsbGlzZWNvbmRzKCksCgkJCX0KCQkJaWYgZXJyICE9IG5pbCB7CgkJCQllLkVycm9yID0gZXJyLkVycm9yKCkKCQkJfSBlbHNlIGlmIHJlcyAhPSBuaWwgJiYgcmVzLklzRXJyb3IgewoJCQkJZS5FcnJvciA9ICJ0b29sX2Vycm9yIgoJCQl9CgkJCV8gPSBhbC5Mb2coZSkKCQkJcmV0dXJuIHJlcywgZXJyCgkJfQoJCXRvb2xzID0gYXBwZW5kKHRvb2xzLCBtY3Bnby5TZXJ2ZXJUb29se1Rvb2w6IHQuRGVmLCBIYW5kbGVyOiB3cmFwcGVkfSkKCX0KCXNydi5BZGRUb29scyh0b29scy4uLikKCXJldHVybiBzcnYKfQoKLy8gUnVuU3RkaW8gc2VydmVzIE1DUCBvdmVyIHN0ZGluL3N0ZG91dCAobG9jYWwgbW9kZSkuCmZ1bmMgUnVuU3RkaW8ocyAqbWNwZ28uTUNQU2VydmVyKSBlcnJvciB7CglyZXR1cm4gbWNwZ28uU2VydmVTdGRpbyhzKQp9CgovLyBSdW5IVFRQIHNlcnZlcyBNQ1Agb3ZlciBTdHJlYW1hYmxlIEhUVFAgYmVoaW5kIGF1dGggYW5kIGxvZ2dpbmcgbWlkZGxld2FyZS4KZnVuYyBSdW5IVFRQKHMgKm1jcGdvLk1DUFNlcnZlciwgY2ZnICpjb25maWcuQ29uZmlnLCBtZ3IgKnRhc2tzLk1hbmFnZXIpIGVycm9yIHsKCW1jcEhhbmRsZXIgOj0gbWNwZ28uTmV3U3RyZWFtYWJsZUhUVFBTZXJ2ZXIocykKCgl2YXIgb2F1dGhTcnYgKm9hdXRoLlNlcnZlcgoJaWYgY2ZnLkF1dGguT0F1dGggewoJCW9hdXRoU3J2ID0gb2F1dGguTmV3KGNmZy5BdXRoLlB1YmxpY0Jhc2UpCgkJb2F1dGhTcnYuU2V0U3RhdGljQmVhcmVyKGNmZy5BdXRoLlRva2VuKQoJfQoKCW11eCA6PSBodHRwLk5ld1NlcnZlTXV4KCkKCW11eC5IYW5kbGUoIi9tY3AiLCBtY3BIYW5kbGVyKQoJbXV4LkhhbmRsZSgiL3Rlcm1pbmFsL3N0cmVhbSIsIFRlcm1pbmFsU3RyZWFtSGFuZGxlcihtZ3IsIG1nci5EaXIoKSkpCgltdXguSGFuZGxlRnVuYygiL2hlYWx0aCIsIGZ1bmModyBodHRwLlJlc3BvbnNlV3JpdGVyLCByICpodHRwLlJlcXVlc3QpIHsKCQl3LkhlYWRlcigpLlNldCgiQ29udGVudC1UeXBlIiwgImFwcGxpY2F0aW9uL2pzb24iKQoJCV8gPSBqc29uLk5ld0VuY29kZXIodykuRW5jb2RlKG1hcFtzdHJpbmddYW55ewoJCQkic3RhdHVzIjogICAgICAgICAib2siLAoJCQkibmFtZSI6ICAgICAgICAgICB2ZXJzaW9uLk5hbWUsCgkJCSJ2ZXJzaW9uIjogICAgICAgIHZlcnNpb24uVmVyc2lvbiwKCQkJInVwdGltZV9zZWNvbmRzIjog aW50NjQodGltZS5TaW5jZShzdGFydGVkKS5TZWNvbmRzKCkpLAoJCQkib2F1dGgiOiAgICAgICAgICBjZmcuQXV0aC5PQXV0aCwKCQl9KQoJfSkKCWlmIG9hdXRoU3J2ICE9IG5pbCB7CgkJb2F1dGhTcnYuTW91bnQobXV4KQoJCXNsb2cuSW5mbygib2F1dGggMi4xIGVuYWJsZWQiLCAiZW5kcG9pbnRzIiwgIi8ud2VsbC1rbm93bi9vYXV0aC0qLCAvb2F1dGgvKiIpCgl9CgltdXguSGFuZGxlRnVuYygiLyIsIGZ1bmModyBodHRwLlJlc3BvbnNlV3JpdGVyLCByICpodHRwLlJlcXVlc3QpIHsKCQlodHRwLk5vdEZvdW5kKHcsIHIpCgl9KQoKCXZhciBoIGh0dHAuSGFuZGxlciA9IG11eAoJaCA9IHdpdGhNYXhCb2R5KGgsIGNmZy5TZXJ2ZXIuTWF4Qm9keUJ5dGVzKQoJdmFyIG9hdXRoVmFsaWRhdG9yIGF1dGguVG9rZW5WYWxpZGF0b3IKCWlmIG9hdXRoU3J2ICE9IG5pbCB7CgkJb2F1dGhWYWxpZGF0b3IgPSBvYXV0aFNydgoJfQoJaCA9IGF1dGguUmVxdWlyZUJlYXJlcihoLCBjZmcuQXV0aC5Ub2tlbiwgY2ZnLkF1dGguUmVxdWlyZSwgb2F1dGhWYWxpZGF0b3IpCglvID0gd2l0aExvZ2dpbmcoaCkKCglzcnYgOj0gJmh0dHAuU2VydmVyewoJCUFkZHI6ICAgICAgICAgICAgIGNmZy5IVFRQQWRkcigpLAoJCUhhbmRsZXI6ICAgICAgICAgIGgsCgkJUmVhZEhlYWRlclRpbWVvdXQ6IDEwICogdGltZS5TZWNvbmQsCgl9CglzbG9nLkluZm8oImh0dHAgc2VydmVyIGxpc3RlbmluZyIsICJhZGRyIiwgY2ZnLkhUVFBBZGRyKCkpCglpZiBlcnIgOj0gc3J2Lkxpc3RlbkFuZFNlcnZlKCk7IGVyciAhPSBuaWwgewoJCXJldHVybiBmbXQuRXJyb3JmKCJodHRwIHNlcnZlcjogJXciLCBlcnIpCgl9CglyZXR1cm4gbmlsCn0KCmZ1bmMgd2l0aE1heEJvZHkobmV4dCBodHRwLkhhbmRsZXIsIG1heCBpbnQ2NCkgaHR0cC5IYW5kbGVyIHsKCWlmIG1heCA8PSAwIHsKCQltYXggPSAxIDw8IDIwCgl9CglyZXR1cm4gaHR0cC5IYW5kbGVyRnVuYyhmdW5jKHcgaHR0cC5SZXNwb25zZVdyaXRlciwgciAqaHR0cC5SZXF1ZXN0KSB7CgkJci5Cb2R5ID0gaHR0cC5NYXhCeXRlc1JlYWRlcih3LCByLkJvZHksIG1heCkKCQluZXh0LlNlcnZlSFRUUCh3LCByKQoJfSkKfQoKZnVuYyB3aXRoTG9nZ2luZyhuZXh0IGh0dHAuSGFuZGxlcikgaHR0cC5IYW5kbGVyIHsKCXJldHVybiBodHRwLkhhbmRsZXJGdW5jKGZ1bmModyBodHRwLlJlc3BvbnNlV3JpdGVyLCByICpodHRwLlJlcXVlc3QpIHsKCQlzdGFydCA6PSB0aW1lLk5vdygpCgkJbmV4dC5TZXJ2ZUhUVFAodywgci kKCQlzbG9nLkluZm8oImh0dHAiLCAibWV0aG9kIiwgci5NZXRob2QsICJwYXRoIiwgci5VUkwuUGF0aCwgInJlbW90ZSIsIHIuUmVtb3RlQWRkciwgIm1zIiwgdGltZS5TaW5jZShzdGFydCkuTWlsbGlzZWNvbmRzKCkpCgl9KQp9Cg==
+// Package server wires the registry into an mcp-go MCPServer and exposes
+// stdio and Streamable HTTP entrypoints with audit + auth middleware.
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"sync"
+	"time"
+
+	mcp "github.com/mark3labs/mcp-go/mcp"
+	mcpgo "github.com/mark3labs/mcp-go/server"
+
+	"termux-mcp/internal/audit"
+	"termux-mcp/internal/auth"
+	"termux-mcp/internal/config"
+	"termux-mcp/internal/oauth"
+	"termux-mcp/internal/registry"
+	"termux-mcp/internal/security"
+	"termux-mcp/internal/tasks"
+	"termux-mcp/internal/version"
+)
+
+var started = time.Now()
+
+var (
+	dangerousMu    sync.Mutex
+	dangerousCalls []time.Time
+)
+
+func allowDangerous(limitPerMin int) bool {
+	if limitPerMin <= 0 {
+		return true
+	}
+	dangerousMu.Lock()
+	defer dangerousMu.Unlock()
+	now := time.Now()
+	cutoff := now.Add(-time.Minute)
+	kept := dangerousCalls[:0]
+	for _, t := range dangerousCalls {
+		if t.After(cutoff) {
+			kept = append(kept, t)
+		}
+	}
+	dangerousCalls = kept
+	if len(dangerousCalls) >= limitPerMin {
+		return false
+	}
+	dangerousCalls = append(dangerousCalls, now)
+	return true
+}
+
+// BuildMCP constructs the MCPServer from the filtered registry, wrapping
+// every handler with audit logging.
+func BuildMCP(reg *registry.Registry, cfg *config.Config, al *audit.Logger) *mcpgo.MCPServer {
+	srv := mcpgo.NewMCPServer(version.Name, version.Version,
+		mcpgo.WithInstructions("Termux MCP server. Grants access to device, SMS, media, files, clipboard and (opt-in) shell/UI tools."),
+	)
+	var tools []mcpgo.ServerTool
+	for _, t := range reg.Filtered(&cfg.Tools) {
+		h := t.Handler
+		tier := t.Meta.Tier
+		wrapped := func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			args, _ := req.Params.Arguments.(map[string]any)
+			if args == nil {
+				args = map[string]any{}
+			}
+			if err := security.Global.Check(&cfg.Security, tier, req.Params.Name, args); err != nil {
+				return mcp.NewToolResultErrorf("%v", err), nil
+			}
+			if tier == registry.TierDangerous && !allowDangerous(cfg.Tools.RateLimitDangerousPerMinute) {
+				return mcp.NewToolResultErrorf("rate limit: too many dangerous tool calls per minute"), nil
+			}
+			start := time.Now()
+			res, err := h(ctx, req)
+			e := audit.Entry{
+				Time:       time.Now(),
+				Caller:     "mcp",
+				Tool:       req.Params.Name,
+				Args:       args,
+				DurationMS: time.Since(start).Milliseconds(),
+			}
+			if err != nil {
+				e.Error = err.Error()
+			} else if res != nil && res.IsError {
+				e.Error = "tool_error"
+			}
+			_ = al.Log(e)
+			return res, err
+		}
+		tools = append(tools, mcpgo.ServerTool{Tool: t.Def, Handler: wrapped})
+	}
+	srv.AddTools(tools...)
+	return srv
+}
+
+// RunStdio serves MCP over stdin/stdout (local mode).
+func RunStdio(s *mcpgo.MCPServer) error {
+	return mcpgo.ServeStdio(s)
+}
+
+// RunHTTP serves MCP over Streamable HTTP behind auth and logging middleware.
+func RunHTTP(s *mcpgo.MCPServer, cfg *config.Config, mgr *tasks.Manager) error {
+	mcpHandler := mcpgo.NewStreamableHTTPServer(s)
+
+	var oauthSrv *oauth.Server
+	if cfg.Auth.OAuth {
+		oauthSrv = oauth.New(cfg.Auth.PublicBase)
+		oauthSrv.SetStaticBearer(cfg.Auth.Token)
+	}
+
+	mux := http.NewServeMux()
+	mux.Handle("/mcp", mcpHandler)
+	mux.Handle("/terminal/stream", TerminalStreamHandler(mgr, mgr.Dir()))
+	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"status":         "ok",
+			"name":           version.Name,
+			"version":        version.Version,
+			"uptime_seconds": int64(time.Since(started).Seconds()),
+			"oauth":          cfg.Auth.OAuth,
+		})
+	})
+	if oauthSrv != nil {
+		oauthSrv.Mount(mux)
+		slog.Info("oauth 2.1 enabled", "endpoints", "/.well-known/oauth-*, /oauth/*")
+	}
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		http.NotFound(w, r)
+	})
+
+	var h http.Handler = mux
+	h = withMaxBody(h, cfg.Server.MaxBodyBytes)
+	var oauthValidator auth.TokenValidator
+	if oauthSrv != nil {
+		oauthValidator = oauthSrv
+	}
+	h = auth.RequireBearer(h, cfg.Auth.Token, cfg.Auth.Require, oauthValidator)
+	h = withLogging(h)
+
+	srv := &http.Server{
+		Addr:              cfg.HTTPAddr(),
+		Handler:           h,
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+	slog.Info("http server listening", "addr", cfg.HTTPAddr())
+	if err := srv.ListenAndServe(); err != nil {
+		return fmt.Errorf("http server: %w", err)
+	}
+	return nil
+}
+
+func withMaxBody(next http.Handler, max int64) http.Handler {
+	if max <= 0 {
+		max = 1 << 20
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Body = http.MaxBytesReader(w, r.Body, max)
+		next.ServeHTTP(w, r)
+	})
+}
+
+func withLogging(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		start := time.Now()
+		next.ServeHTTP(w, r)
+		slog.Info("http", "method", r.Method, "path", r.URL.Path, "remote", r.RemoteAddr, "ms", time.Since(start).Milliseconds())
+	})
+}
