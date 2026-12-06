@@ -31,8 +31,6 @@ Connect AI assistants and agents to the capabilities already on your phone: devi
 
 <p align="center"><sub>Android · Termux · Go · Model Context Protocol · Permission-controlled device access</sub></p>
 
-<sub>Go · Android · Termux:API · Model Context Protocol</sub>
-
 </div>
 
 ---
@@ -42,7 +40,7 @@ Connect AI assistants and agents to the capabilities already on your phone: devi
 - [Why termux-mcp](#why-termux-mcp)
 - [What you can do](#what-you-can-do)
 - [Tool modules](#tool-modules)
-- [How it compares](#how-it-fits)
+- [How it fits](#how-it-fits)
 - [Quick start](#quick-start)
 - [Connect your AI client](#connect-your-ai-client)
 - [Local, LAN and remote access](#local-lan-and-remote-access)
@@ -68,7 +66,8 @@ Your phone already has a camera, sensors, storage, connectivity, applications an
 - **Your device stays the execution environment** — Android and Termux perform the actual device-side operations.
 - **Local or remote** — use stdio, Streamable HTTP on your LAN, or a Cloudflare quick tunnel.
 - **Permission-aware by design** — sensitive and dangerous modules are gated; shell execution is opt-in.
-- **Built for automation** — device tools, files, media, UI actions and background tasks are exposed through a consistent MCP interface.
+- **Defense in depth** — hard mode, time-boxed elevation, and an always-on secret guard stay active even when tiers are enabled.
+- **Built for automation** — device tools, files, media, UI actions and background tasks through a consistent MCP interface.
 - **Small deployment footprint** — a Go binary designed to run inside Termux.
 
 > **Important:** this is not unrestricted remote control. A tool is available only when its module is enabled, its policy allows the operation, and the required Android/Termux permissions and companion packages are present.
@@ -91,11 +90,13 @@ Your phone already has a camera, sensors, storage, connectivity, applications an
 - **Three connection modes** — stdio for local clients, Streamable HTTP for LAN clients, and Cloudflare quick tunnels for remote access.
 - **Bearer authentication and OAuth 2.1** — protect HTTP access with static tokens or OAuth discovery, registration, PKCE S256 and device-side consent.
 - **Permission tiers** — Safe, Sensitive and Dangerous tool groups with per-tool allow/deny rules.
-- **Hard mode** — additional confirmation and time-boxed elevation for dangerous actions.
+- **Hard mode** — `confirm=true` plus time-boxed elevation (`request_elevation`) for dangerous actions, even when those tiers are enabled.
+- **Always-on secret guard** — blocks secret-like paths (`.env`, private keys, credentials) and redacts API keys / tokens in reads, shell output and audit logs. **Cannot be disabled by config.**
 - **Filesystem protection** — sandbox roots, symlink resolution, read-only roots, deny patterns, read limits and restrictive write permissions.
 - **Shell controls** — command execution is disabled by default and requires an explicit allowlist when enabled.
 - **Background tasks** — launch, inspect and control supported detached tasks.
 - **Audit trail** — JSONL events with sensitive argument redaction.
+- **Multi-language clients** — examples for Python, TypeScript and common MCP hosts (Cursor, Claude, etc.).
 - **Termux operations** — environment diagnostics, token management, tunnel startup and updates.
 
 ## Tool modules
@@ -109,75 +110,53 @@ The tool registry groups capabilities by risk. The actual list exposed to a clie
 | **C · Media** | 🟡 Sensitive | Camera, audio recording, media player, text-to-speech and speech-to-text. |
 | **D · Clipboard & Input** | 🟢 Safe | Clipboard read/write, open URL and open app. |
 | **E · Files** | 🟡 Sensitive | List, read, write, download, share, media scan, search, file info, move and delete within configured roots. |
-| **F · UI Automation** | 🔴 Dangerous | Screenshots, UI dump, tap, swipe, long-press, click-by-text, text input and key events. |
-| **G · Shell & Tasks** | ⚠️ Restricted | Policy-controlled command execution, detached task launch, task status and task logs. |
-| **H · Utility** | 🟢 Safe | Ping, server status, configuration inspection and tool listing. |
-| **I · Task Control** | 🔴 Dangerous | Stop and delete background tasks. |
+| **F · UI Automation** | 🔴 Dangerous | Screenshots, UI dump, tap, swipe, long-press, text input, key events, wait-for-text, app intents and service status. |
+| **G · Shell** | 🟢 Safe* | `execute_command` and `run_script` (python/node/bash/…); *runtime-gated by allowlist. |
+| **H · Utility** | 🟢 Safe | Ping, status, config, list tools, effective policy, audit tail, elevation request/status/revoke. |
+| **I · Tasks** | 🟢 Safe | Background task status, logs and control. |
 
-**Permission gates**
-
-- Modules **B, C and E** require `tools.enable_sensitive: true`.
-- Modules **F and I** require `tools.enable_dangerous: true`, plus applicable policy checks.
-- Dangerous operations are additionally protected by hard mode, including confirmation and temporary elevation.
-- Shell execution is separate from module tiers and remains **disabled by default**. If enabled, use a narrow allowlist and explicit deny patterns.
-
-See [Security model](docs/SECURITY.md) for the full policy behavior and [Configuration](docs/CONFIGURATION.md) for every option.
+\*Shell tools are registered as safe-tier but **disabled until** `exec.shell_allowed` and explicit allow patterns are set.
 
 ## How it fits
 
-termux-mcp is the **device-side MCP server**, not a hosted AI model or an agent runtime. Your AI client decides what it wants to do; termux-mcp decides whether the requested device tool is allowed and executes it through Termux/Android.
+Compared with ad-hoc scripts or unrestricted device bridges:
 
-| Component | Responsibility |
-|---|---|
-| **AI assistant / agent** | Plans tasks and calls MCP tools. |
-| **MCP client** | Connects to the configured server transport. |
-| **termux-mcp** | Authenticates requests, filters tools, enforces policy and dispatches operations. |
-| **Android + Termux** | Performs the permitted device-side action. |
-
-This separation lets you keep the device as the execution endpoint while using an MCP-capable client elsewhere. Remote access still requires a reachable server and an explicitly configured authentication method.
+| | Ad-hoc scripts | Unrestricted ADB/bridge | **termux-mcp** |
+|---|---|---|---|
+| MCP-native tools | ❌ | ❌ | ✅ |
+| Permission tiers | ❌ | ❌ | ✅ Safe / Sensitive / Dangerous |
+| Hard mode + elevation | ❌ | ❌ | ✅ |
+| Always-on secret guard | ❌ | ❌ | ✅ |
+| Audit trail | ❌ | ❌ | ✅ |
+| HTTP + OAuth / tunnel | ❌ | partial | ✅ |
+| Runs on-device (Termux) | sometimes | host-driven | ✅ |
 
 ## Quick start
 
 ### Requirements
 
-- Android device with [Termux](https://termux.dev/) installed.
-- [Termux:API](https://f-droid.org/packages/com.termux.api/) installed from the same distribution source as Termux.
-- Network access for installation and release downloads.
-- Go **1.25.5 or newer** only if building from source.
-
-> Install Termux and Termux:API from the same source. Mixing distribution sources can cause signature and compatibility problems.
+- [Termux](https://termux.dev/) on Android
+- [Termux:API](https://wiki.termux.com/wiki/Termux:API) (for most device tools)
+- Network access if you use HTTP or tunnels
 
 ### Install
 
-Run inside Termux:
+**One-liner** (recommended):
 
 ```bash
-export TERMUX_MCP_REPO="https://github.com/zema-tech/termux-mcp.git"
 curl -fsSL https://github.com/zema-tech/termux-mcp/raw/main/scripts/install.sh | bash
 ```
 
 The installer checks the Termux environment, verifies required packages and the Termux:API bridge, installs a matching release binary (or builds from source), preserves an existing configuration and can offer optional integrations such as `cloudflared`.
 
-Want to inspect it first? Read [scripts/install.sh](scripts/install.sh).
+Prefer to inspect first? Read [scripts/install.sh](scripts/install.sh).
 
 ### Start the server
 
-Check the environment:
-
 ```bash
-termux-mcp doctor
-```
-
-Start a local stdio server:
-
-```bash
-termux-mcp serve stdio
-```
-
-Or start Streamable HTTP:
-
-```bash
-termux-mcp serve http
+termux-mcp doctor          # check environment
+termux-mcp serve stdio     # local MCP over stdio
+termux-mcp serve http      # Streamable HTTP
 ```
 
 ### Useful commands
@@ -198,8 +177,6 @@ Use `--config PATH` with supported commands to select another configuration file
 
 ### Local · stdio
 
-For an MCP client running in the same Termux environment:
-
 ```json
 {
   "mcpServers": {
@@ -213,14 +190,10 @@ For an MCP client running in the same Termux environment:
 
 ### LAN · Streamable HTTP
 
-Generate a token and start the HTTP server. For LAN access, configure a non-loopback bind address and authentication in your server configuration.
-
 ```bash
 termux-mcp token new --write
 termux-mcp serve http --config "$PREFIX/var/lib/termux-mcp/config.yaml"
 ```
-
-Example MCP client configuration:
 
 ```json
 {
@@ -239,8 +212,6 @@ Replace the example IP and token with your own.
 
 ### Remote · Cloudflare quick tunnel
 
-Start the HTTP server, then start the tunnel:
-
 ```bash
 termux-mcp serve http &
 termux-mcp tunnel start
@@ -248,247 +219,160 @@ termux-mcp tunnel start
 
 The command prints a public HTTPS URL after checking that the local HTTP server is listening. Remote access requires authentication: configure a static token with `auth.require: true`, or enable OAuth.
 
-For OAuth clients, termux-mcp supports OAuth 2.1 discovery, dynamic client registration, PKCE S256 and an on-device consent step.
+### Multi-language examples
 
-**[Read the complete remote access guide →](docs/REMOTE_ACCESS.md)**
+See `examples/python/`, `examples/typescript/` and client snippets under `examples/clients/` for stdio/HTTP wiring in common hosts.
 
 ## Local, LAN and remote access
 
-<div align="center">
+| Mode | When to use | Auth |
+|---|---|---|
+| **stdio** | Same device / same Termux session | Process isolation |
+| **HTTP (loopback)** | Local MCP clients on the phone | Optional token |
+| **HTTP (LAN)** | Laptop/desktop on the same network | **Token or OAuth required** for non-loopback |
+| **Cloudflare tunnel** | Internet access without opening ports | **Token or OAuth required** |
 
-| Mode | Best for | Transport |
-|:---:|---|:---:|
-| **Local** | MCP client on the same Termux environment | stdio |
-| **LAN** | Desktop or another device on your private network | Streamable HTTP |
-| **Remote** | An MCP client outside your local network | HTTPS via Cloudflare quick tunnel |
-
-</div>
-
-### Connection flow
-
-```mermaid
-flowchart LR
-    A["AI assistant"] --> B["MCP client"]
-    B --> C{"Connection"}
-    C -->|Local| D["stdio"]
-    C -->|LAN| E["Streamable HTTP"]
-    C -->|Remote| F["Cloudflare tunnel"]
-    D --> G["termux-mcp"]
-    E --> H["Authentication"]
-    F --> H
-    H --> G
-    G --> I["Tool registry & policy"]
-    I --> J["Termux / Android APIs"]
-    J --> K["Your Android device"]
-```
+Details: [docs/REMOTE_ACCESS.md](docs/REMOTE_ACCESS.md).
 
 ## How it works
 
-Every request passes through a consistent pipeline:
+1. An MCP client connects (stdio or Streamable HTTP).
+2. The server advertises only tools allowed by the current policy.
+3. Each call is checked against tiers, hard-mode gates, path sandbox, shell allowlist and the always-on secret guard.
+4. The handler runs via Termux / Termux:API / Android services as needed.
+5. The The result is returned to the client; the audit log records a redacted event.
 
-1. **Connect** — the MCP client opens stdio or an HTTP session.
-2. **Authenticate** — HTTP requests are checked against the configured authentication mechanism.
-3. **Discover** — the server exposes only tools available under the active configuration.
-4. **Authorize** — permission tiers, allow/deny rules and hard-mode checks are applied.
-5. **Execute** — the selected tool calls the relevant Termux command or Android API.
-6. **Record** — audit events are written with sensitive argument values redacted.
-
-The device performs the operation. The AI client receives the tool result through MCP.
+Inspect live policy with the `effective_policy` tool.
 
 ## Security
 
-An Android phone can contain private files, messages, accounts, sensors and active sessions. Treat remote access as a security boundary.
+Full write-up: **[docs/SECURITY.md](docs/SECURITY.md)**.
 
 ### Security built into the server
 
-- **Default-deny permission tiers** — Sensitive and Dangerous modules are disabled until enabled.
-- **Shell off by default** — command execution requires explicit opt-in and allowlist patterns.
-- **Authenticated network exposure** — non-loopback HTTP binds require credentials.
-- **Protected tunnels** — the tunnel command checks that authentication is configured before publishing the endpoint.
-- **OAuth 2.1** — PKCE S256, dynamic client registration, consent and expiring opaque access tokens.
-- **Filesystem sandbox** — configured roots, symlink resolution, read-only roots, deny patterns and read-size limits.
-- **Restrictive file permissions** — newly created files default to mode `0600`.
-- **Hard mode** — dangerous operations require confirmation and time-boxed elevation by default.
-- **Audit redaction** — sensitive arguments are redacted in JSONL logs.
-- **Execution limits** — command timeouts, output caps, request body limits and session limits.
+- **Auth** — bearer token and/or OAuth 2.1 + PKCE; non-loopback binds refuse to start without auth.
+- **Tiers** — sensitive/dangerous tools stay off until explicitly enabled.
+- **Hard mode** (default on) — dangerous tools need `confirm=true` and an active elevation from `request_elevation` (short TTL).
+- **Always-on secret guard** — no config flag turns it off:
+  - refuses paths like `.env`, `*.pem`, SSH private keys, `credentials.json`
+  - redacts API keys and tokens in file content, shell output and audit args
+- **Files** — root sandbox, read-only roots, deny regex, max read size, restrictive write modes, optional symlink-write block.
+- **Shell** — off by default; allowlist-only when enabled.
+- **Audit** — JSONL trail with redaction.
 
 ### Before exposing your device
 
-1. Generate a strong token with `termux-mcp token new --write`, or configure OAuth.
-2. Keep Sensitive and Dangerous modules disabled unless you need them.
-3. Leave shell execution disabled, or use a narrowly scoped allowlist.
-4. Keep your configuration file private.
-5. Review the audit log and rotate credentials if exposure is suspected.
-
-Protect the configuration file:
-
-```bash
-chmod 600 "$PREFIX/var/lib/termux-mcp/config.yaml"
-```
-
-**[Read the full security model →](docs/SECURITY.md)**
+1. Run `termux-mcp doctor`.
+2. Set a strong token (`termux-mcp token new --write`) and `auth.require: true` for any non-local bind.
+3. Keep `enable_dangerous` off unless you need UI automation — and keep hard mode on.
+4. Prefer narrow `file_roots` and shell allow patterns.
+5. Prefer Cloudflare tunnel + auth over opening a raw port to the internet.
 
 ## Configuration
 
-Default configuration location:
-
-```text
-$PREFIX/var/lib/termux-mcp/config.yaml
-```
-
-You can also set `TERMUX_MCP_CONFIG` or pass `--config PATH`. Environment variables with the `TERMUX_MCP_*` prefix override file values.
+Copy and adapt [config.example.yaml](config.example.yaml). Presets under `config.presets/` (`safe`, `dev`, `automation`) are starting points.
 
 ### Hardened starting profile
 
-This is a minimal starting profile. Optional tool tiers and shell execution remain disabled until explicitly enabled.
-
 ```yaml
 server:
-  mode: stdio
+  mode: http
   bind: 127.0.0.1
   port: 3000
 
 auth:
-  token: ""
-  require: false
-  oauth: true
+  require: true
+  # token: set via termux-mcp token new --write
 
 tools:
   enable_sensitive: false
   enable_dangerous: false
-  allow: []
-  deny: []
   file_roots:
-    - /sdcard
+    - /data/data/com.termux/files/home
+  rate_limit_dangerous_per_minute: 10
 
 exec:
-  default_timeout_seconds: 30
   shell_allowed: false
-  shell_allow_patterns: []
-  shell_deny_patterns: []
+
+security:
+  hard_mode: true
+  require_confirm_dangerous: true
+  require_elevation_dangerous: true
+  elevation_ttl_seconds: 300
+  max_dangerous_per_hour: 60
+  block_symlink_writes: true
 
 audit:
   enabled: true
-
-logging:
-  level: info
-  json: false
 ```
 
-The complete reference includes defaults, environment overrides and filesystem controls: **[docs/CONFIGURATION.md](docs/CONFIGURATION.md)**.
+Environment overrides use the `TERMUX_MCP_*` prefix (see [docs/CONFIGURATION.md](docs/CONFIGURATION.md)).
 
 ## Development
 
 ### Prerequisites
 
-- Go version declared in `go.mod` (currently Go 1.25.5).
-- Git.
-- A Termux/Android device for integration checks involving Android APIs. Unit tests do not require a physical device.
+- Go 1.25.5+
+- Android device with Termux for integration testing
 
 ### Build from source
 
 ```bash
 git clone https://github.com/zema-tech/termux-mcp.git
 cd termux-mcp
-go mod download
-
-GOOS=android go build -trimpath \
-  -o "$PREFIX/bin/termux-mcp" ./cmd/termux-mcp
+go build -o termux-mcp ./cmd/termux-mcp
 ```
-
-The Android target matters: the source build for Termux intentionally uses `GOOS=android`.
 
 ### Run checks
 
 ```bash
-test -z "$(gofmt -l .)"
-go vet ./...
+gofmt -l .
 go test ./...
-go build ./...
+go vet ./...
 ```
-
-The CI workflow runs these checks on pushes and pull requests targeting `main`, and can also be started manually.
 
 ## FAQ
 
-<details>
-<summary><strong>Does termux-mcp run the AI model on my phone?</strong></summary>
+**Does enabling sensitive/dangerous mean unrestricted access?**  
+No. Hard mode still requires confirmation and elevation; the secret guard always runs; shell and file policies still apply.
 
-No. It is an MCP server that exposes selected Android/Termux capabilities to an AI client. The model and agent runtime run wherever your chosen client runs.
-</details>
+**Can I turn off the secret guard?**  
+No. Path blocks and content redaction for API keys and similar secrets are always on by design.
 
-<details>
-<summary><strong>Can I connect from a desktop or a cloud-hosted agent?</strong></summary>
+**How do I grant a short window for UI automation?**  
+Call `request_elevation` with `confirm: true` (and `secret` if configured), then pass `confirm: true` on each dangerous tool call. Use `revoke_elevation` when done.
 
-Yes, when the device is reachable through a configured network endpoint or a Cloudflare quick tunnel. Protect remote access with a static bearer token or OAuth. See [Remote access](docs/REMOTE_ACCESS.md).
-</details>
-
-<details>
-<summary><strong>Does the AI get full access to my phone?</strong></summary>
-
-No. Tools are filtered by permission tiers and policy. Android permissions, installed Termux packages, filesystem roots and hard-mode checks also affect what can run.
-</details>
-
-<details>
-<summary><strong>Can it execute shell commands?</strong></summary>
-
-The shell tool is disabled by default. Enabling it requires an explicit configuration change; use a narrow allowlist and review the security implications first.
-</details>
-
-<details>
-<summary><strong>Can I use it without Termux:API?</strong></summary>
-
-Some command-line and utility functions may work, but Android integrations that depend on Termux:API require the companion app and the relevant Android permissions.
-</details>
-
-<details>
-<summary><strong>What happens if I stop the server?</strong></summary>
-
-The MCP connection ends and the server stops accepting requests. OAuth access tokens are held in process memory and do not survive a server restart.
-</details>
+**Where is the audit log?**  
+See `effective_policy` / `audit_tail`, or the path under `audit` in your config (defaults under `$PREFIX/var/lib/termux-mcp` on Termux).
 
 ## Limitations
 
-- This project requires Android with Termux; it is not a general-purpose MCP server for desktop operating systems.
-- Tool availability varies with Android version, Termux packages, Android permissions and device vendor restrictions.
-- Remote operations depend on network availability and the configured tunnel or LAN route.
-- Background execution and battery behavior are subject to Android power-management policies.
-- A tool being available does not bypass Android's own permission prompts or restrictions.
+- Many tools need Termux:API and matching Android permissions; without them, tools fail at runtime.
+- UI automation depends on accessibility / UIAutomator availability and OEM restrictions.
+- Remote access is only as safe as your token/OAuth setup and network exposure.
+- This project is for personal automation and experimentation — treat production exposure with care.
 
 ## Documentation
 
-| Guide | What it covers |
+| Doc | Topic |
 |---|---|
-| [Configuration reference](docs/CONFIGURATION.md) | Configuration keys, defaults, paths, environment variables and filesystem sandbox. |
-| [Remote access](docs/REMOTE_ACCESS.md) | LAN, Cloudflare quick tunnels, OAuth and MCP client setup. |
-| [Security model](docs/SECURITY.md) | Permission tiers, hard mode, authentication, filesystem protection and audit redaction. |
-| [Installer](scripts/install.sh) | Termux installation and setup behavior. |
-| [Issues](https://github.com/zema-tech/termux-mcp/issues) | Bug reports and feature requests. |
-| [Releases](https://github.com/zema-tech/termux-mcp/releases) | Published versions and binaries, when available. |
+| [docs/CONFIGURATION.md](docs/CONFIGURATION.md) | Full configuration reference |
+| [docs/REMOTE_ACCESS.md](docs/REMOTE_ACCESS.md) | LAN, tunnels, OAuth |
+| [docs/SECURITY.md](docs/SECURITY.md) | Security model, hard mode, secret guard |
+| [docs/AI_REVIEW.md](docs/AI_REVIEW.md) | Notes for automated reviewers |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Contributor guide |
 
 ## Contributing
 
-Contributions, bug reports and focused feature proposals are welcome.
+Issues and PRs welcome. Please:
 
-1. Create a focused branch from `main`.
-2. Keep changes scoped and document user-visible behavior.
-3. Run `gofmt`, `go vet ./...`, `go test ./...` and `go build ./...`.
-4. Open a pull request with a concise summary, test results and any security implications.
+1. Keep security defaults safe (fail closed).
+2. Add or update tests for policy and path handling.
+3. Run `gofmt`, `go test ./...` and `go vet ./...` before opening a PR.
+4. Document user-facing tool or config changes in the relevant `docs/` page.
 
-For security-sensitive changes, describe the threat model and explain how the change affects default permissions.
-
-**[Open an issue](https://github.com/zema-tech/termux-mcp/issues)** · **[Browse pull requests](https://github.com/zema-tech/termux-mcp/pulls)**
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-Distributed under the **MIT License**. See [LICENSE](LICENSE).
-
----
-
-<div align="center">
-
-**termux-mcp** · Give your AI agent a secure bridge to Android.
-
-<sub>Built with Go · Designed for Termux · Powered by MCP</sub>
-
-</div>
+[MIT](./LICENSE)
