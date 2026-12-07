@@ -2,14 +2,11 @@ package files
 
 import (
 	"context"
-	"encoding/base64"
-	"fmt"
 	"io"
 	"math"
 	"os"
 	"path/filepath"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
