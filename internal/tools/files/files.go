@@ -10,7 +10,6 @@ import (
 	"strings"
 
 	"github.com/mark3labs/mcp-go/mcp"
-	"github.com/mark3labs/mcp-go/server"
 
 	"termux-mcp/internal/config"
 	"termux-mcp/internal/registry"
@@ -153,7 +152,7 @@ func resolveRoot(r string) string {
 		}
 	}
 	if resolved, err := filepath.EvalSymlinks(rr); err == nil {
-			rr = resolved
+		rr = resolved
 	}
 	return filepath.Clean(rr)
 }
