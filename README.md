@@ -2,8 +2,13 @@
   termux-mcp · project landing page
   Keep commands, permissions and configuration examples aligned with the implementation.
 -->
- <a href='https://postimg.cc/8fL4z7Gp' target='_blank'><img src='https://i.postimg.cc/8fL4z7Gp/mcp-icon-3d.png' border='0' alt='mcp-icon-3d'></a>
+
 <div align="center">
+
+<p align="center">
+  <a href='https://postimg.cc/8fL4z7Gp' target='_blank'><img src='https://i.postimg.cc/8fL4z7Gp/mcp-icon-3d.png' border='0' alt='mcp-icon-3d'></a>
+</p>
+
 
 # ⌁ termux-mcp
 
