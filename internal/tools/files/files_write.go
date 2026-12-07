@@ -88,7 +88,7 @@ func writeFileBase64(k *kit.Kit) server.ToolHandlerFunc {
 			return kit.ResultError("content too large (%d bytes)", len(data)), nil
 		}
 		mode := os.FileMode(0o600)
-		if configured := k.Cfg.Tools.WriteFileMode; configured != ""
+		if configured := k.Cfg.Tools.WriteFileMode; configured != "" {
 			n, err := strconv.ParseUint(strings.TrimPrefix(configured, "0"), 8, 32)
 			if err != nil {
 				return kit.ResultError("invalid write_file_mode: %v", err), nil
