@@ -10,6 +10,7 @@ import (
 	"github.com/mark3labs/mcp-go/server"
 
 	"termux-mcp/internal/registry"
+	"termux-mcp/internal/security"
 	"termux-mcp/internal/tools/kit"
 )
 
@@ -50,7 +51,8 @@ func getClipboard(k *kit.Kit) server.ToolHandlerFunc {
 		if res.ExitCode != 0 {
 			return kit.ResultError("termux-clipboard-get exited %d: %s", res.ExitCode, strings.TrimSpace(res.Stderr)), nil
 		}
-		return kit.ResultText("%s", strings.TrimRight(res.Stdout, "\n")), nil
+		text, _ := security.RedactText(strings.TrimRight(res.Stdout, "\n"))
+		return kit.ResultText("%s", text), nil
 	}
 }
 
