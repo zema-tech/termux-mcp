@@ -110,9 +110,16 @@ func RunHTTP(s *mcpgo.MCPServer, cfg *config.Config, mgr *tasks.Manager) error {
 	// multi-edge clients (Grok/Claude). Stateful mode binds tools/list to an
 	// in-memory Mcp-Session-Id that is often lost across tunnel hops → empty
 	// tool lists after a successful OAuth handshake.
+	//
+	// WithDisableLocalhostProtection: mcp-go rejects non-localhost Host on
+	// loopback connections (DNS rebinding protection). Tunnels (localhost.run,
+	// cloudflared, …) preserve the public Host while proxying to 127.0.0.1,
+	// which otherwise yields 403 and empty tools in Composio/Grok. Bearer +
+	// OAuth already gate /mcp.
 	mcpHandler := mcpgo.NewStreamableHTTPServer(s,
 		mcpgo.WithEndpointPath("/mcp"),
 		mcpgo.WithStateLess(true),
+		mcpgo.WithDisableLocalhostProtection(true),
 	)
 
 	var oauthSrv *oauth.Server
