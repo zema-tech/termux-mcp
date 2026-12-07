@@ -23,11 +23,8 @@ import (
 // All returns the UI automation module's tools.
 func All(k *kit.Kit) []registry.Tool {
 	return []registry.Tool{
-		{Def: mcp.NewTool("take_screenshot",
-			mcp.WithDescription("Capture the screen to a PNG file via screencap."),
-			mcp.WithString("output", mcp.Required(), mcp.Description("Output PNG path (inside an allowed root)"))),
-			Handler: takeScreenshot(k),
-			Meta:    registry.Meta{Module: "ui", Tier: registry.TierDangerous}},
+		// take_screenshot lives in media (sensitive tier) with termux-screenshot
+		// + screencap fallback. Do not re-register the same name here.
 
 		{Def: mcp.NewTool("list_running_apps",
 			mcp.WithDescription("List running/recent app packages and the best-effort foreground package via dumpsys. Useful before screenshot_app."),
@@ -144,30 +141,6 @@ func inputRun(k *kit.Kit, ctx context.Context, args []string) (*mcp.CallToolResu
 		return kit.ResultError("input exited %d: %s", res.ExitCode, strings.TrimSpace(res.Stderr)), nil
 	}
 	return kit.ResultText("ok"), nil
-}
-
-func takeScreenshot(k *kit.Kit) server.ToolHandlerFunc {
-	return func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-		out, err := kit.RequireStr(req, "output")
-		if err != nil {
-			return kit.ResultError("%v", err), nil
-		}
-		p, err := files.Resolve(out, files.Roots(&k.Cfg.Tools))
-		if err != nil {
-			return kit.ResultError("%v", err), nil
-		}
-		res, err := k.Run(ctx, "screencap", []string{"-p", p}, 0)
-		if err != nil {
-			return kit.ResultError("%v (install android-tools)", err), nil
-		}
-		if res.ExitCode != 0 {
-			return kit.ResultError("screencap exited %d: %s", res.ExitCode, strings.TrimSpace(res.Stderr)), nil
-		}
-		if fi, err := os.Stat(p); err == nil {
-			return kit.ResultText("screenshot saved to %s (%d bytes)", p, fi.Size()), nil
-		}
-		return kit.ResultText("screenshot saved to %s", p), nil
-	}
 }
 
 func dumpUI(k *kit.Kit) server.ToolHandlerFunc {
@@ -483,36 +456,30 @@ func waitForText(k *kit.Kit) server.ToolHandlerFunc {
 		if err != nil {
 			return kit.ResultError("%v", err), nil
 		}
-		timeoutMs := 8000
+		timeout := 8000
 		if m := int(math.Round(kit.NumArg(req, "timeout_ms"))); m > 0 {
-			timeoutMs = m
+			timeout = m
 		}
-		if timeoutMs > 30000 {
-			timeoutMs = 30000
+		if timeout > 30000 {
+			timeout = 30000
 		}
-		pollMs := 500
+		poll := 500
 		if m := int(math.Round(kit.NumArg(req, "poll_ms"))); m > 0 {
-			pollMs = m
+			poll = m
 		}
-		deadline := time.Now().Add(time.Duration(timeoutMs) * time.Millisecond)
-		dumpPath := "/sdcard/window_dump.xml"
-		attempts := 0
-		for {
-			attempts++
-			_, _ = k.Run(ctx, "uiautomator", []string{"dump", dumpPath}, 0)
-			data, err := os.ReadFile(dumpPath)
-			if err == nil && strings.Contains(string(data), text) {
-				return kit.ResultJSON(map[string]any{"found": true, "text": text, "attempts": attempts, "dump": dumpPath}), nil
+		deadline := time.Now().Add(time.Duration(timeout) * time.Millisecond)
+		out := "/sdcard/window_dump.xml"
+		for time.Now().Before(deadline) {
+			res, err := k.Run(ctx, "uiautomator", []string{"dump", out}, 0)
+			if err == nil && res.ExitCode == 0 {
+				data, rerr := os.ReadFile(out)
+				if rerr == nil && strings.Contains(strings.ToLower(string(data)), strings.ToLower(text)) {
+					return kit.ResultJSON(map[string]any{"found": true, "text": text}), nil
+				}
 			}
-			if time.Now().After(deadline) {
-				return kit.ResultJSON(map[string]any{"found": false, "text": text, "attempts": attempts, "timeout_ms": timeoutMs}), nil
-			}
-			select {
-			case <-ctx.Done():
-				return kit.ResultError("cancelled"), nil
-			case <-time.After(time.Duration(pollMs) * time.Millisecond):
-			}
+			time.Sleep(time.Duration(poll) * time.Millisecond)
 		}
+		return kit.ResultError("text %q not found within %dms", text, timeout), nil
 	}
 }
 
@@ -522,43 +489,32 @@ func appIntent(k *kit.Kit) server.ToolHandlerFunc {
 		if err != nil {
 			return kit.ResultError("%v", err), nil
 		}
-		activity := kit.StrArg(req, "activity")
-		action := kit.StrArg(req, "action")
-		if action == "" {
-			action = "android.intent.action.MAIN"
+		args := []string{"start", "-p", pkg}
+		if a := kit.StrArg(req, "activity"); a != "" {
+			args = append(args, "-n", pkg+"/"+a)
 		}
-		data := kit.StrArg(req, "data")
-		extras := kit.StrArg(req, "extras")
-		args := []string{"start", "-a", action}
-		if data != "" {
+		if act := kit.StrArg(req, "action"); act != "" {
+			args = append(args, "-a", act)
+		}
+		if data := kit.StrArg(req, "data"); data != "" {
 			args = append(args, "-d", data)
 		}
-		if activity != "" {
-			comp := activity
-			if strings.HasPrefix(activity, ".") {
-				comp = pkg + activity
-			} else if !strings.Contains(activity, "/") {
-				comp = pkg + "/" + activity
-			}
-			args = append(args, "-n", comp)
-		} else {
-			args = append(args, pkg)
-		}
-		if extras != "" {
+		if extras := kit.StrArg(req, "extras"); extras != "" {
 			for _, pair := range strings.Split(extras, ",") {
-				pair = strings.TrimSpace(pair)
-				if pair == "" || !strings.Contains(pair, "=") {
-					continue
+				kv := strings.SplitN(strings.TrimSpace(pair), "=", 2)
+				if len(kv) == 2 {
+					args = append(args, "--es", kv[0], kv[1])
 				}
-				kv := strings.SplitN(pair, "=", 2)
-				args = append(args, "--es", strings.TrimSpace(kv[0]), strings.TrimSpace(kv[1]))
 			}
 		}
 		res, err := k.Run(ctx, "am", args, 0)
 		if err != nil {
-			return kit.ResultError("%v", err), nil
+			return kit.ResultError("%v (install android-tools)", err), nil
 		}
-		return kit.ResultJSON(map[string]any{"package": pkg, "activity": activity, "action": action, "exit_code": res.ExitCode, "stdout": strings.TrimSpace(res.Stdout), "stderr": strings.TrimSpace(res.Stderr)}), nil
+		if res.ExitCode != 0 {
+			return kit.ResultError("am exited %d: %s", res.ExitCode, strings.TrimSpace(res.Stderr)), nil
+		}
+		return kit.ResultText("started %s", pkg), nil
 	}
 }
 
@@ -568,20 +524,19 @@ func serviceStatus(k *kit.Kit) server.ToolHandlerFunc {
 		if err != nil {
 			return kit.ResultError("%v", err), nil
 		}
-		res, err := k.Run(ctx, "dumpsys", []string{"package", pkg}, 0)
-		out := ""
-		if err == nil {
-			out = res.Stdout
+		res, err := k.Run(ctx, "dumpsys", []string{"activity", "activities"}, 0)
+		if err != nil {
+			return kit.ResultError("%v", err), nil
 		}
-		res2, err2 := k.Run(ctx, "dumpsys", []string{"activity", "activities"}, 0)
-		act := ""
-		if err2 == nil {
-			act = res2.Stdout
-		}
-		running := strings.Contains(act, pkg)
-		focused := strings.Contains(act, "mResumedActivity") && strings.Contains(act, pkg)
-		installed := err == nil && (strings.Contains(out, "Package ["+pkg+"]") || strings.Contains(out, "versionName"))
-		return kit.ResultJSON(map[string]any{"package": pkg, "installed": installed, "running": running, "focused": focused, "note": "Best-effort via dumpsys"}), nil
+		out := res.Stdout + "\n" + res.Stderr
+		running := strings.Contains(out, pkg)
+		focused := strings.Contains(out, "mResumedActivity") && strings.Contains(out, pkg) ||
+			strings.Contains(out, "mFocusedApp") && strings.Contains(out, pkg)
+		return kit.ResultJSON(map[string]any{
+			"package": pkg,
+			"running": running,
+			"focused": focused,
+		}), nil
 	}
 }
 
