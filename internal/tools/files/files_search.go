@@ -13,6 +13,13 @@ import (
 	"termux-mcp/internal/tools/kit"
 )
 
+type searchEntry struct {
+	Path  string `json:"path"`
+	Name  string `json:"name"`
+	IsDir bool   `json:"is_dir"`
+	Size  int64  `json:"size,omitempty"`
+}
+
 func searchFiles(k *kit.Kit) server.ToolHandlerFunc {
 	return func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		raw, err := kit.RequireStr(req, "path")

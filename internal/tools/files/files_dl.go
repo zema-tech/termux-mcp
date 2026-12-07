@@ -2,7 +2,6 @@ package files
 
 import (
 	"context"
-	"os"
 	"strings"
 
 	"github.com/mark3labs/mcp-go/mcp"
@@ -93,11 +92,4 @@ func mediaScan(k *kit.Kit) server.ToolHandlerFunc {
 		}
 		return kit.ResultText("media scan queued for %s", p), nil
 	}
-}
-
-type searchEntry struct {
-	Path  string `json:"path"`
-	Name  string `json:"name"`
-	IsDir bool   `json:"is_dir"`
-	Size  int64  `json:"size,omitempty"`
 }
