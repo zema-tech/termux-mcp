@@ -1,6 +1,6 @@
-// Package shell implements Module G: shell execution (safe tier).
-// Runtime gating: disabled by default; enable with exec.shell_allowed and
-// an explicit exec.shell_allow_patterns allowlist.
+// Package shell implements Module G: shell execution (dangerous tier).
+// Runtime gating: disabled by default; enable with tools.enable_dangerous,
+// exec.shell_allowed and an explicit exec.shell_allow_patterns allowlist.
 package shell
 
 import (
@@ -28,7 +28,7 @@ func All(k *kit.Kit) []registry.Tool {
 			mcp.WithString("command", mcp.Required(), mcp.Description("Shell command to run")),
 			mcp.WithString("workdir", mcp.Description("Working directory for the command (default: the server's home)"))),
 			Handler: execute(k),
-			Meta:    registry.Meta{Module: "shell", Tier: registry.TierSafe, Timeout: shellTimeout}},
+			Meta:    registry.Meta{Module: "shell", Tier: registry.TierDangerous, Timeout: shellTimeout}},
 
 		{Def: mcp.NewTool("run_script",
 			mcp.WithDescription("Run a short script with a language runtime (python3, node, bash, ruby, perl). Uses the same shell allow/deny policy as execute_command."),
@@ -37,7 +37,7 @@ func All(k *kit.Kit) []registry.Tool {
 			mcp.WithString("workdir", mcp.Description("Working directory")),
 			mcp.WithNumber("timeout_seconds", mcp.Description("Timeout seconds"), mcp.Min(1))),
 			Handler: runScript(k),
-			Meta:    registry.Meta{Module: "shell", Tier: registry.TierSafe, Timeout: shellTimeout}},
+			Meta:    registry.Meta{Module: "shell", Tier: registry.TierDangerous, Timeout: shellTimeout}},
 	}
 }
 
