@@ -1,3 +1,9 @@
+# WARNING — full-trust preset. This enables sensitive + dangerous tools and
+# shell execution (python3/node/bash). The shell deny-list below is a
+# speed bump, not a boundary: anyone holding a valid token/OAuth grant can
+# effectively run arbitrary commands as Termux. Only use it with clients you
+# fully trust, on a tunnel you control, and prefer the safe/dev presets
+# otherwise.
 server:
   mode: http
   bind: 127.0.0.1
