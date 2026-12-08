@@ -230,10 +230,12 @@ func runToken(write bool, cfgPath string) {
 		if err := persistToken(cfgPath, tok); err != nil {
 			log.Fatalf("persist token: %v", err)
 		}
-		fmt.Println("token written to config (chmod 600 recommended):")
-	} else {
-		fmt.Println("new token (set TERMUX_MCP_AUTH_TOKEN or write it into config.yaml):")
+		// Do not echo a persisted secret to the terminal/scrollback/logs:
+		// it lives in the config file (0600) for whoever needs it.
+		fmt.Println("token written to config (not shown; read it from config.yaml if a client needs it)")
+		return
 	}
+	fmt.Println("new token (set TERMUX_MCP_AUTH_TOKEN or write it into config.yaml):")
 	fmt.Println(tok)
 }
 
@@ -312,12 +314,16 @@ func runTunnel(provider, cfgPath string) {
 	// middleware treats as loopback. Loopback is only exempt when
 	// auth.require is false — so a tunnel MUST have the token enforced,
 	// or OAuth enabled so clients complete the authorization flow.
+	// OAuth consent requires the static token as proof of ownership, so a
+	// tunnel needs a token in every configuration: either enforced static
+	// auth, or OAuth (which forces auth on every request and checks the
+	// token on the consent page).
 	hasStatic := cfg.Auth.Token != "" && cfg.Auth.Require
-	hasOAuth := cfg.Auth.OAuth
+	hasOAuth := cfg.Auth.OAuth && cfg.Auth.Token != ""
 	if !hasStatic && !hasOAuth {
 		log.Fatalf("refusing to start a tunnel without enforced auth: " +
-			"set auth.require: true and auth.token, or auth.oauth: true " +
-			"(generate a token with: termux-mcp token new --write)")
+			"set auth.token (generate one with: termux-mcp token new --write) " +
+			"and either auth.require: true or auth.oauth: true")
 	}
 	if err := probeTunnelTarget(cfg.HTTPAddr()); err != nil {
 		log.Fatalf("tunnel preflight: %v", err)
@@ -351,11 +357,13 @@ func persistToken(cfgPath string, token string) error {
 		cfgPath = config.DefaultPath()
 	}
 
-	var m map[string]any
+	// Edit the YAML document tree instead of round-tripping through a map,
+	// so user comments, key order and formatting survive a token rotation.
+	var doc yaml.Node
 	data, err := os.ReadFile(cfgPath)
 	switch {
 	case err == nil:
-		if err := yaml.Unmarshal(data, &m); err != nil {
+		if err := yaml.Unmarshal(data, &doc); err != nil {
 			return fmt.Errorf("parse config %s: %w", cfgPath, err)
 		}
 	case os.IsNotExist(err):
@@ -363,27 +371,80 @@ func persistToken(cfgPath string, token string) error {
 	default:
 		return err
 	}
-	if m == nil {
-		m = map[string]any{}
+	if len(doc.Content) == 0 {
+		doc.Kind = yaml.DocumentNode
+		doc.Content = []*yaml.Node{{Kind: yaml.MappingNode, Tag: "!!map"}}
+	}
+	root := doc.Content[0]
+	if root.Kind != yaml.MappingNode {
+		return fmt.Errorf("parse config %s: top level is not a mapping", cfgPath)
+	}
+	auth := mappingValue(root, "auth")
+	if auth == nil {
+		auth = &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
+		root.Content = append(root.Content,
+			&yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: "auth"}, auth)
+	}
+	if auth.Kind != yaml.MappingNode {
+		return fmt.Errorf("parse config %s: auth is not a mapping", cfgPath)
+	}
+	if existing := mappingValue(auth, "token"); existing != nil {
+		existing.Kind = yaml.ScalarNode
+		existing.Tag = "!!str"
+		existing.Value = token
+		existing.Style = yaml.DoubleQuotedStyle
+	} else {
+		auth.Content = append(auth.Content,
+			&yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: "token"},
+			&yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: token, Style: yaml.DoubleQuotedStyle})
 	}
 
-	authMap, _ := m["auth"].(map[string]any)
-	if authMap == nil {
-		authMap = map[string]any{}
-	}
-	authMap["token"] = token
-	m["auth"] = authMap
-
-	out, err := yaml.Marshal(m)
-	if err != nil {
+	var buf strings.Builder
+	enc := yaml.NewEncoder(&buf)
+	enc.SetIndent(2)
+	if err := enc.Encode(&doc); err != nil {
 		return err
 	}
-	if dir := filepath.Dir(cfgPath); dir != "" && dir != "." {
+	if err := enc.Close(); err != nil {
+		return err
+	}
+
+	dir := filepath.Dir(cfgPath)
+	if dir != "" && dir != "." {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			return fmt.Errorf("create config dir %s: %w", dir, err)
 		}
 	}
-	return os.WriteFile(cfgPath, out, 0o600)
+	// Atomic replace via a same-directory temp file, always 0600 (WriteFile
+	// alone would keep looser permissions of a pre-existing config).
+	tmp, err := os.CreateTemp(dir, ".config-*.yaml.tmp")
+	if err != nil {
+		return err
+	}
+	tmpName := tmp.Name()
+	defer os.Remove(tmpName)
+	if err := tmp.Chmod(0o600); err != nil {
+		tmp.Close()
+		return err
+	}
+	if _, err := tmp.WriteString(buf.String()); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmpName, cfgPath)
+}
+
+// mappingValue returns the value node for key in a YAML mapping, or nil.
+func mappingValue(m *yaml.Node, key string) *yaml.Node {
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		if m.Content[i].Value == key {
+			return m.Content[i+1]
+		}
+	}
+	return nil
 }
 
 func takeWakeLock() error {
