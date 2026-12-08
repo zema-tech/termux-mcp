@@ -1,6 +1,8 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -64,6 +66,15 @@ func runUpdate(requestedVersion string) error {
 		_ = os.Remove(temporary)
 		return err
 	}
+	// Verify against the release checksums before promoting the download
+	// to the live binary. Releases without checksums.txt (pre-dating this
+	// check) are refused rather than installed unverified.
+	checksumsURL := fmt.Sprintf("https://github.com/%s/releases/download/%s/checksums.txt", repo, tag)
+	if err := verifyChecksum(temporary, asset, checksumsURL); err != nil {
+		_ = os.Remove(temporary)
+		return fmt.Errorf("checksum verification failed, update not installed: %w", err)
+	}
+	fmt.Println("Checksum verified (SHA-256).")
 	if err := os.Chmod(temporary, 0o755); err != nil {
 		_ = os.Remove(temporary)
 		return fmt.Errorf("make update executable: %w", err)
@@ -164,4 +175,55 @@ func releaseArch(goarch string) (string, error) {
 	default:
 		return "", fmt.Errorf("no prebuilt release for %s; update with: TERMUX_MCP_SOURCE=yes bash scripts/install.sh", goarch)
 	}
+}
+
+// verifyChecksum downloads checksums.txt and compares the SHA-256 of the
+// downloaded asset against the entry for assetName.
+func verifyChecksum(path, assetName, checksumsURL string) error {
+	client := &http.Client{Timeout: 30 * time.Second}
+	response, err := client.Get(checksumsURL)
+	if err != nil {
+		return fmt.Errorf("download checksums: %w", err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		return fmt.Errorf("download checksums: server returned HTTP %d (release may predate checksum publishing; install from source instead)", response.StatusCode)
+	}
+	body, err := io.ReadAll(io.LimitReader(response.Body, 1<<20))
+	if err != nil {
+		return err
+	}
+	want := checksumFor(string(body), assetName)
+	if want == "" {
+		return fmt.Errorf("no checksum entry for %s", assetName)
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return err
+	}
+	got := hex.EncodeToString(h.Sum(nil))
+	if !strings.EqualFold(got, want) {
+		return fmt.Errorf("sha256 mismatch for %s: got %s, want %s", assetName, got, want)
+	}
+	return nil
+}
+
+// checksumFor extracts the hash for name from sha256sum-format content
+// ("<hex>  <filename>" or "<hex> *<filename>" per line).
+func checksumFor(content, name string) string {
+	for _, line := range strings.Split(content, "\n") {
+		fields := strings.Fields(line)
+		if len(fields) != 2 {
+			continue
+		}
+		if strings.TrimPrefix(fields[1], "*") == name {
+			return fields[0]
+		}
+	}
+	return ""
 }
