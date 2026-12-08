@@ -3,11 +3,11 @@ package oauth
 // Consent and landing page HTML (inlined — no go:embed, works on all Go versions).
 
 const consentHTML = `<!DOCTYPE html>
-<html lang="en"><head>
+<html lang="it"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<title>Authorize · termux-mcp</title>
+<title>Autorizza · termux-mcp</title>
 <style>
 :root{
   --bg:#0b0d12;--card:#141820;--card-border:#242a36;--text:#eef0f4;--muted:#9aa3b2;
@@ -50,6 +50,10 @@ h1{font-size:1.35rem;line-height:1.25;margin:0 0 .75rem;font-weight:700;letter-s
 .token-help{margin:0 0 .65rem;font-size:.75rem;color:var(--muted);line-height:1.45}
 .token-input{width:100%;padding:.7rem .75rem;border-radius:10px;border:1px solid #2f3645;background:#0f131a;color:var(--text);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.85rem}
 .token-input:focus{outline:2px solid rgba(76,141,255,.45);border-color:var(--accent)}
+button:focus-visible,.token-input:focus-visible{outline:2px solid var(--accent-2);outline-offset:2px}
+.redirect-box{margin:0 0 1.15rem;padding:.7rem .8rem;border-radius:12px;border:1px solid rgba(110,231,183,.3);background:rgba(110,231,183,.06);font-size:.82rem;line-height:1.5;color:var(--muted)}
+.redirect-box strong{color:var(--text);word-break:break-all}
+.token-title label{cursor:pointer}
 .actions{display:flex;gap:.65rem}
 button{flex:1;padding:.85rem 1rem;border:none;border-radius:12px;font-size:.95rem;font-weight:650;cursor:pointer;transition:transform .12s ease,filter .12s ease;-webkit-tap-highlight-color:transparent}
 button:active{transform:scale(.98)}
@@ -72,14 +76,13 @@ code{font-size:.85em;color:#8ab4f8}
         <div class="sub">chiede accesso a questo dispositivo</div>
       </div>
     </div>
-    <h1>Authorize access</h1>
+    <h1>Autorizza l'accesso</h1>
     <p class="lead"><span class="client">{{APP_NAME}}</span> vuole usare i tool su questo Android tramite <strong>termux-mcp</strong>.</p>
     <ul class="scopes">
-      <li><span class="ico" aria-hidden="true">📱</span><div><strong>Device tools</strong><span>Battery, sensor, location, clipboard, system info</span></div></li>
-      <li><span class="ico" aria-hidden="true">📁</span><div><strong>Files</strong><span>Accesso sandbox — solo se abilitato in config</span></div></li>
-      <li><span class="ico" aria-hidden="true">⌨</span><div><strong>Shell</strong><span>Comandi — solo se allowlist attiva</span></div></li>
+{{PERMISSION_ROWS}}
     </ul>
-    <p class="note">Sensitive e dangerous restano spenti finché non li abiliti tu in config. Dopo Approve il client riceve un access token Bearer (24h).</p>
+    <div class="redirect-box">Dopo l'approvazione il codice verrà inviato a <strong>{{REDIRECT_HOST}}</strong>. Verifica che sia il servizio che ti aspetti: nome e logo sono dichiarati dal client e possono essere imitati.</div>
+    <p class="note">L'elenco qui sopra riflette la configurazione attuale del server. Dopo l'approvazione il client riceve un access token OAuth valido 24 ore.</p>
     <form method="POST" action="/oauth/authorize">
       <input type="hidden" name="client_id" value="{{CLIENT_ID}}">
       <input type="hidden" name="redirect_uri" value="{{REDIRECT_URI}}">
@@ -88,13 +91,13 @@ code{font-size:.85em;color:#8ab4f8}
       <input type="hidden" name="code_challenge_method" value="{{CODE_CHALLENGE_METHOD}}">
       <input type="hidden" name="scope" value="{{SCOPE}}">
       <div class="token-box">
-        <div class="token-title">Bearer token <span id="tok-req">{{TOKEN_REQUIRED}}</span></div>
-        <p class="token-help">Incolla il valore di <code>auth.token</code> da <code>config.yaml</code> (senza prefisso <code>Bearer</code>). Se configurato sul server, è <strong>obbligatorio</strong> per Approve. Dopo Approve il client riceve un access token OAuth (24h).</p>
-        <input class="token-input" type="password" name="bearer_token" placeholder="Incolla auth.token…" autocomplete="off" spellcheck="false" {{TOKEN_REQUIRED}}>
+        <div class="token-title"><label for="bearer_token">Bearer token</label> <span id="tok-req">{{TOKEN_LABEL}}</span></div>
+        <p class="token-help" id="token-help">{{TOKEN_HELP}}</p>
+        <input class="token-input" id="bearer_token" type="password" name="bearer_token" placeholder="Incolla auth.token…" autocomplete="off" spellcheck="false" aria-describedby="token-help" {{TOKEN_ATTR}}>
       </div>
       <div class="actions">
-        <button class="deny" type="submit" name="decision" value="deny">Deny</button>
-        <button class="approve" type="submit" name="decision" value="approve">Approve</button>
+        <button class="deny" type="submit" name="decision" value="deny" formnovalidate>Nega</button>
+        <button class="approve" type="submit" name="decision" value="approve">Approva</button>
       </div>
     </form>
   </div>
@@ -104,7 +107,7 @@ code{font-size:.85em;color:#8ab4f8}
 `
 
 const landingHTML = `<!DOCTYPE html>
-<html lang="en"><head>
+<html lang="it"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark">
