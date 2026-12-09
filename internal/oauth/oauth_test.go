@@ -191,12 +191,25 @@ func TestConsentPageShowsRedirectHostAndRealPermissions(t *testing.T) {
 		t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
 	}
 	body := rec.Body.String()
-	for _, want := range []string{"backend.example.com", "formnovalidate", "/sdcard", "Tool dangerous", "attivi", `lang="it"`} {
+	for _, want := range []string{"backend.example.com", "formnovalidate", "/sdcard", "Tool dangerous", "ATTIVI", `lang="it"`} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("consent page missing %q", want)
 		}
 	}
 	if rec.Header().Get("Content-Security-Policy") == "" {
 		t.Fatal("missing Content-Security-Policy header")
+	}
+}
+
+func TestConsentPageEmptyFileRootsShowsDefaults(t *testing.T) {
+	// Regression (Codex P2 on PR #12): empty file_roots means the files
+	// module defaults to $HOME + /sdcard; the consent page must not claim
+	// there are no roots.
+	rows := permissionRows(ConsentInfo{Sensitive: true})
+	if strings.Contains(rows, "nessuna root") {
+		t.Fatalf("empty roots must not render as no access:\n%s", rows)
+	}
+	if !strings.Contains(rows, "/sdcard") || !strings.Contains(rows, "home") {
+		t.Fatalf("empty roots must show the defaults:\n%s", rows)
 	}
 }
