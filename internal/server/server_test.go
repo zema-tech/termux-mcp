@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"termux-mcp/internal/config"
 )
 
 func TestAllowDangerousRateLimit(t *testing.T) {
@@ -57,5 +59,26 @@ func TestWithCORSPreflight(t *testing.T) {
 	h.ServeHTTP(rec, req)
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("status=%d, want 204", rec.Code)
+	}
+}
+
+func TestConsentInfoUsesEffectiveFileRoots(t *testing.T) {
+	// Empty tools.file_roots must surface the files module defaults
+	// ($HOME + /sdcard) on the consent page, not an empty list.
+	cfg := config.Default()
+	cfg.Tools.FileRoots = nil
+	info := consentInfo(cfg)
+	found := false
+	for _, r := range info.FileRoots {
+		if r == "/sdcard" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("effective roots %v missing /sdcard default", info.FileRoots)
+	}
+	cfg.Tools.FileRoots = []string{"/data/custom"}
+	if got := consentInfo(cfg).FileRoots; len(got) != 1 || got[0] != "/data/custom" {
+		t.Fatalf("configured roots not preserved: %v", got)
 	}
 }
