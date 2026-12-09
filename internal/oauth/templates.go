@@ -1,6 +1,14 @@
 package oauth
 
 // Consent and landing page HTML (inlined — no go:embed, works on all Go versions).
+//
+// Design: a Termux-flavoured authorization terminal, not a generic SaaS
+// card. Charcoal + phosphor green + amber, monospace micro-labels, square
+// corners with tick marks, a window chrome bar, numbered permission rows
+// with ON/OFF state pills, and CSS-only motion (staggered entrance, a
+// travelling pulse on the client→device connector, blinking cursor).
+// No JavaScript, no webfonts, no external assets except the client logo.
+// All animation is disabled under prefers-reduced-motion.
 
 const consentHTML = `<!DOCTYPE html>
 <html lang="it"><head>
@@ -10,80 +18,216 @@ const consentHTML = `<!DOCTYPE html>
 <title>Autorizza · termux-mcp</title>
 <style>
 :root{
-  --bg:#0b0d12;--card:#141820;--card-border:#242a36;--text:#eef0f4;--muted:#9aa3b2;
-  --accent:#4c8dff;--accent-2:#6ee7b7;--danger:#3a3f4a;--radius:18px;
+  --bg:#0a0c0b;--panel:#101312;--panel-2:#141816;--line:#232a26;--line-soft:#1a201c;
+  --text:#e8ece9;--muted:#98a29a;--faint:#6b756d;
+  --phos:#7ee787;--phos-dim:rgba(126,231,135,.12);
+  --amber:#e3b341;--amber-dim:rgba(227,179,65,.10);
+  --red:#f47067;
+  --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  --sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
 }
 *{box-sizing:border-box}
 html,body{height:100%}
 body{
-  margin:0;font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  margin:0;font-family:var(--sans);color:var(--text);
   background:
-    radial-gradient(1200px 600px at 10% -10%, rgba(76,141,255,.18), transparent 55%),
-    radial-gradient(900px 500px at 100% 0%, rgba(110,231,183,.10), transparent 50%),
+    radial-gradient(900px 480px at 85% -10%, rgba(126,231,135,.07), transparent 60%),
+    radial-gradient(700px 420px at -10% 110%, rgba(227,179,65,.05), transparent 55%),
     var(--bg);
-  color:var(--text);display:flex;align-items:center;justify-content:center;
-  padding:max(1.25rem, env(safe-area-inset-top)) 1.25rem max(1.25rem, env(safe-area-inset-bottom));
-  min-height:100%;
+  display:flex;align-items:center;justify-content:center;
+  padding:max(1.25rem, env(safe-area-inset-top)) 1.1rem max(1.25rem, env(safe-area-inset-bottom));
+  min-height:100%;position:relative;overflow-x:hidden;
 }
-.shell{width:100%;max-width:26rem}
-.brand{display:flex;align-items:center;gap:.65rem;justify-content:center;margin-bottom:1.25rem;color:var(--muted);font-size:.85rem}
-.logo{width:2rem;height:2rem;border-radius:10px;background:linear-gradient(145deg,#4c8dff,#6ee7b7);display:grid;place-items:center;color:#0b0d12;font-weight:800;box-shadow:0 8px 24px rgba(76,141,255,.25)}
-.card{background:linear-gradient(180deg, rgba(255,255,255,.03), transparent 40%), var(--card);border:1px solid var(--card-border);border-radius:var(--radius);padding:1.5rem 1.4rem 1.35rem;box-shadow:0 20px 50px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.04)}
-.app-row{display:flex;align-items:center;gap:.9rem;margin-bottom:1rem}
-.app-logo,.app-avatar{width:3.5rem;height:3.5rem;border-radius:14px;object-fit:cover;background:#1c2230;border:1px solid var(--card-border);flex:0 0 auto}
-.app-avatar{display:grid;place-items:center;font-size:1.35rem;font-weight:700;color:var(--accent);background:linear-gradient(145deg,rgba(76,141,255,.2),rgba(110,231,183,.12))}
+/* faint blueprint grid, drifting very slowly */
+body::before{
+  content:"";position:fixed;inset:-60px;pointer-events:none;
+  background:
+    linear-gradient(var(--line-soft) 1px, transparent 1px),
+    linear-gradient(90deg, var(--line-soft) 1px, transparent 1px);
+  background-size:44px 44px;opacity:.35;
+  mask-image:radial-gradient(ellipse 90% 80% at 50% 40%, #000 30%, transparent 75%);
+  -webkit-mask-image:radial-gradient(ellipse 90% 80% at 50% 40%, #000 30%, transparent 75%);
+  animation:grid-drift 40s linear infinite;
+}
+@keyframes grid-drift{to{transform:translate(44px,44px)}}
+.shell{width:100%;max-width:27rem;position:relative}
+.brand{
+  display:flex;align-items:baseline;gap:.55rem;justify-content:space-between;
+  margin-bottom:.9rem;font-family:var(--mono);font-size:.78rem;color:var(--muted);
+  animation:rise .5s ease both;
+}
+.brand .mark{color:var(--phos);font-weight:700;letter-spacing:.02em}
+.brand .mark::before{content:"⌁ ";color:var(--amber)}
+.brand .ver{color:var(--faint)}
+.card{
+  position:relative;background:linear-gradient(180deg,var(--panel-2),var(--panel) 34%);
+  border:1px solid var(--line);border-radius:6px;
+  box-shadow:0 24px 60px rgba(0,0,0,.55), 0 2px 0 rgba(255,255,255,.02) inset;
+  padding:0 1.35rem 1.3rem;overflow:hidden;
+  animation:rise .55s .05s ease both;
+}
+/* corner ticks */
+.card::before,.card::after{content:"";position:absolute;width:14px;height:14px;pointer-events:none}
+.card::before{top:-1px;left:-1px;border-top:2px solid var(--phos);border-left:2px solid var(--phos)}
+.card::after{bottom:-1px;right:-1px;border-bottom:2px solid var(--phos);border-right:2px solid var(--phos)}
+/* scanline sweep across the top edge */
+.scan{position:absolute;top:0;left:0;right:0;height:1px;overflow:hidden}
+.scan::after{
+  content:"";position:absolute;top:0;left:-30%;width:30%;height:100%;
+  background:linear-gradient(90deg,transparent,var(--phos),transparent);
+  animation:sweep 3.2s ease-in-out infinite;
+}
+@keyframes sweep{0%{left:-30%}55%,100%{left:100%}}
+.chrome{
+  display:flex;align-items:center;gap:.45rem;margin:0 -1.35rem 1.15rem;
+  padding:.6rem 1.35rem;border-bottom:1px solid var(--line-soft);
+  font-family:var(--mono);font-size:.72rem;color:var(--faint);
+  background:rgba(0,0,0,.22);
+}
+.chrome .dot{width:9px;height:9px;border-radius:50%;border:1px solid var(--line);background:#1c211d}
+.chrome .dot:first-child{background:rgba(244,112,103,.55)}
+.chrome .dot:nth-child(2){background:rgba(227,179,65,.55)}
+.chrome .dot:nth-child(3){background:rgba(126,231,135,.55)}
+.chrome .path{margin-left:.5rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chrome .path b{color:var(--muted);font-weight:500}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.rise{animation:rise .5s ease both}
+.d1{animation-delay:.10s}.d2{animation-delay:.16s}.d3{animation-delay:.22s}
+.d4{animation-delay:.28s}.d5{animation-delay:.34s}.d6{animation-delay:.40s}
+.badge{
+  display:inline-flex;align-items:center;gap:.45rem;
+  font-family:var(--mono);font-size:.68rem;font-weight:600;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--phos);border:1px solid rgba(126,231,135,.35);background:var(--phos-dim);
+  padding:.3rem .6rem;border-radius:3px;margin-bottom:1rem;
+}
+.badge::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--phos);animation:blink 1.6s steps(2,start) infinite}
+@keyframes blink{50%{opacity:.25}}
+.app-row{display:flex;align-items:center;gap:.9rem;margin-bottom:.4rem}
+.app-logo,.app-avatar{
+  width:3.4rem;height:3.4rem;border-radius:6px;object-fit:cover;flex:0 0 auto;
+  background:#171c19;border:1px solid var(--line);
+}
+.app-avatar{display:grid;place-items:center;font-family:var(--mono);font-size:1.3rem;font-weight:700;color:var(--phos)}
+.logo-wrap{position:relative;flex:0 0 auto}
+.logo-wrap::after{
+  content:"";position:absolute;inset:-5px;border:1px dashed rgba(126,231,135,.35);border-radius:9px;
+  animation:spin-slow 14s linear infinite;
+}
+@keyframes spin-slow{to{transform:rotate(360deg)}}
 .app-meta{min-width:0}
-.app-meta .name{font-weight:700;font-size:1.05rem;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.app-meta .sub{color:var(--muted);font-size:.8rem;margin-top:.15rem}
-.badge{display:inline-flex;font-size:.72rem;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--accent-2);background:rgba(110,231,183,.1);border:1px solid rgba(110,231,183,.25);border-radius:999px;padding:.28rem .65rem;margin-bottom:1rem}
-h1{font-size:1.35rem;line-height:1.25;margin:0 0 .75rem;font-weight:700;letter-spacing:-.02em}
-.lead{margin:0 0 1.15rem;color:var(--muted);line-height:1.55;font-size:.95rem}
-.client{font-weight:650;background:linear-gradient(90deg,#8ab4f8,#6ee7b7);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
-.scopes{list-style:none;margin:0 0 1.15rem;padding:0;display:grid;gap:.55rem}
-.scopes li{display:flex;align-items:flex-start;gap:.7rem;background:rgba(255,255,255,.03);border:1px solid var(--card-border);border-radius:12px;padding:.7rem .8rem;font-size:.88rem;line-height:1.4}
-.scopes .ico{flex:0 0 auto;width:1.55rem;height:1.55rem;border-radius:8px;display:grid;place-items:center;font-size:.85rem;background:rgba(76,141,255,.12);color:var(--accent)}
-.scopes strong{display:block;font-weight:600;color:var(--text);margin-bottom:.1rem}
-.scopes span{color:var(--muted);font-size:.8rem}
-.note{margin:0 0 1.1rem;font-size:.78rem;color:var(--muted);line-height:1.45;padding:.65rem .75rem;border-radius:10px;background:rgba(255,255,255,.025);border:1px dashed var(--card-border)}
-.token-box{margin:0 0 1.15rem;padding:.85rem .9rem;border-radius:12px;border:1px solid var(--card-border);background:rgba(76,141,255,.06)}
-.token-title{font-size:.82rem;font-weight:650;margin-bottom:.35rem}
-.token-help{margin:0 0 .65rem;font-size:.75rem;color:var(--muted);line-height:1.45}
-.token-input{width:100%;padding:.7rem .75rem;border-radius:10px;border:1px solid #2f3645;background:#0f131a;color:var(--text);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.85rem}
-.token-input:focus{outline:2px solid rgba(76,141,255,.45);border-color:var(--accent)}
-button:focus-visible,.token-input:focus-visible{outline:2px solid var(--accent-2);outline-offset:2px}
-.redirect-box{margin:0 0 1.15rem;padding:.7rem .8rem;border-radius:12px;border:1px solid rgba(110,231,183,.3);background:rgba(110,231,183,.06);font-size:.82rem;line-height:1.5;color:var(--muted)}
-.redirect-box strong{color:var(--text);word-break:break-all}
+.app-meta .name{font-weight:700;font-size:1.12rem;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.app-meta .sub{font-family:var(--mono);font-size:.72rem;color:var(--muted);margin-top:.2rem;letter-spacing:.03em}
+/* client -> device connector with travelling pulse */
+.link{display:flex;align-items:center;gap:.6rem;margin:.85rem 0 .2rem;font-family:var(--mono);font-size:.68rem;color:var(--faint);letter-spacing:.08em;text-transform:uppercase}
+.link .wire{flex:1;height:1px;position:relative;background:repeating-linear-gradient(90deg,var(--line) 0 5px,transparent 5px 10px)}
+.link .wire::after{
+  content:"";position:absolute;top:-2px;left:0;width:5px;height:5px;border-radius:50%;
+  background:var(--phos);box-shadow:0 0 8px var(--phos);
+  animation:travel 2.4s ease-in-out infinite;
+}
+@keyframes travel{0%{left:0;opacity:0}15%{opacity:1}85%{opacity:1}100%{left:calc(100% - 5px);opacity:0}}
+h1{font-size:1.32rem;line-height:1.25;margin:.7rem 0 .55rem;font-weight:750;letter-spacing:-.02em}
+h1 .cursor{display:inline-block;width:.55em;height:1em;margin-left:.12em;vertical-align:-.12em;background:var(--phos);animation:blink 1.1s steps(2,start) infinite}
+.lead{margin:0 0 1.1rem;color:var(--muted);line-height:1.55;font-size:.93rem}
+.lead .client{color:var(--text);font-weight:650;border-bottom:1px dashed rgba(126,231,135,.5)}
+.section-label{
+  font-family:var(--mono);font-size:.68rem;letter-spacing:.16em;text-transform:uppercase;
+  color:var(--faint);margin:0 0 .5rem;display:flex;align-items:center;gap:.6rem;
+}
+.section-label::after{content:"";flex:1;height:1px;background:var(--line-soft)}
+.scopes{list-style:none;margin:0 0 1rem;padding:0;border:1px solid var(--line-soft);border-radius:6px;overflow:hidden}
+.scopes li{
+  display:flex;align-items:center;gap:.75rem;padding:.62rem .8rem;
+  background:rgba(255,255,255,.014);font-size:.87rem;line-height:1.4;
+  transition:background .18s ease,transform .18s ease;
+}
+.scopes li+li{border-top:1px solid var(--line-soft)}
+.scopes li:hover{background:rgba(126,231,135,.045);transform:translateX(2px)}
+.scopes .idx{font-family:var(--mono);font-size:.68rem;color:var(--faint);flex:0 0 auto}
+.scopes .what{flex:1;min-width:0}
+.scopes strong{display:block;font-weight:600;color:var(--text)}
+.scopes .desc{color:var(--muted);font-size:.78rem;word-break:break-word}
+.pill{
+  flex:0 0 auto;font-family:var(--mono);font-size:.62rem;font-weight:700;letter-spacing:.12em;
+  padding:.22rem .5rem;border-radius:3px;border:1px solid;
+}
+.pill.on{color:var(--phos);border-color:rgba(126,231,135,.45);background:var(--phos-dim)}
+.pill.off{color:var(--faint);border-color:var(--line);background:transparent}
+.redirect-box{
+  margin:0 0 1rem;padding:.7rem .8rem;border-radius:6px;font-size:.82rem;line-height:1.55;color:var(--muted);
+  border:1px solid rgba(227,179,65,.35);background:var(--amber-dim);
+}
+.redirect-box .tag{font-family:var(--mono);font-size:.64rem;font-weight:700;letter-spacing:.14em;color:var(--amber);text-transform:uppercase;display:block;margin-bottom:.25rem}
+.redirect-box strong{color:var(--text);font-family:var(--mono);font-size:.86rem;word-break:break-all}
+.note{margin:0 0 1.05rem;font-size:.78rem;color:var(--faint);line-height:1.5}
+.token-box{
+  margin:0 0 1.15rem;padding:.85rem .9rem;border-radius:6px;
+  border:1px solid var(--line);background:rgba(0,0,0,.28);
+}
+.token-title{font-family:var(--mono);font-size:.74rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;margin-bottom:.4rem;display:flex;justify-content:space-between;align-items:baseline}
 .token-title label{cursor:pointer}
+.token-title #tok-req{color:var(--amber);font-size:.66rem;letter-spacing:.14em}
+.token-help{margin:0 0 .65rem;font-size:.76rem;color:var(--muted);line-height:1.5}
+.token-input{
+  width:100%;padding:.72rem .75rem;border-radius:4px;border:1px solid #2b332d;background:#0b0e0c;
+  color:var(--phos);font-family:var(--mono);font-size:.86rem;caret-color:var(--phos);
+  transition:border-color .18s ease,box-shadow .18s ease;
+}
+.token-input::placeholder{color:var(--faint)}
+.token-input:focus{outline:none;border-color:rgba(126,231,135,.6);box-shadow:0 0 0 3px rgba(126,231,135,.14)}
+.token-input:disabled{opacity:.45}
 .actions{display:flex;gap:.65rem}
-button{flex:1;padding:.85rem 1rem;border:none;border-radius:12px;font-size:.95rem;font-weight:650;cursor:pointer;transition:transform .12s ease,filter .12s ease;-webkit-tap-highlight-color:transparent}
-button:active{transform:scale(.98)}
-.approve{background:linear-gradient(180deg,#5b97ff,#3b7aef);color:#fff;box-shadow:0 8px 20px rgba(59,122,239,.35)}
-.approve:hover{filter:brightness(1.05)}
-.deny{background:var(--danger);color:var(--text);border:1px solid #4a5160}
-.deny:hover{background:#454b57}
-.foot{margin-top:1rem;text-align:center;font-size:.72rem;color:#6b7280}
-code{font-size:.85em;color:#8ab4f8}
+button{
+  flex:1;padding:.88rem 1rem;border-radius:5px;font-family:var(--mono);
+  font-size:.86rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
+  cursor:pointer;position:relative;overflow:hidden;
+  transition:transform .15s ease,filter .15s ease,background .15s ease,border-color .15s ease;
+  -webkit-tap-highlight-color:transparent;
+}
+button:active{transform:translateY(1px) scale(.99)}
+.approve{
+  background:linear-gradient(180deg,#8ff09a,#5fce6e);color:#07130a;border:1px solid #4da95c;
+  box-shadow:0 6px 22px rgba(126,231,135,.22), 0 1px 0 rgba(255,255,255,.35) inset;
+}
+.approve::after{
+  content:"";position:absolute;top:0;left:-70%;width:45%;height:100%;
+  background:linear-gradient(105deg,transparent,rgba(255,255,255,.45),transparent);
+  transform:skewX(-18deg);transition:left .5s ease;
+}
+.approve:hover{filter:brightness(1.06)}
+.approve:hover::after{left:115%}
+.deny{background:transparent;color:var(--muted);border:1px solid var(--line)}
+.deny:hover{color:var(--red);border-color:rgba(244,112,103,.55);background:rgba(244,112,103,.06)}
+button:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+.foot{margin-top:.95rem;text-align:center;font-family:var(--mono);font-size:.68rem;color:var(--faint);letter-spacing:.04em;animation:rise .5s .45s ease both}
+code{font-family:var(--mono);font-size:.85em;color:var(--phos)}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none !important;transition:none !important}
+}
 </style>
 </head><body>
 <div class="shell">
-  <div class="brand"><div class="logo" aria-hidden="true">⌁</div><span>termux-mcp</span></div>
+  <div class="brand"><span class="mark">termux-mcp</span><span class="ver">oauth · pkce s256</span></div>
   <div class="card">
-    <div class="badge">OAuth 2.1 · PKCE</div>
-    <div class="app-row">
-      {{LOGO_BLOCK}}
+    <div class="scan" aria-hidden="true"></div>
+    <div class="chrome" aria-hidden="true"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="path">~/termux-mcp/<b>oauth/authorize</b></span></div>
+    <div class="badge rise d1">Richiesta di autorizzazione</div>
+    <div class="app-row rise d2">
+      <div class="logo-wrap">{{LOGO_BLOCK}}</div>
       <div class="app-meta">
         <div class="name">{{APP_NAME}}</div>
         <div class="sub">chiede accesso a questo dispositivo</div>
       </div>
     </div>
-    <h1>Autorizza l'accesso</h1>
-    <p class="lead"><span class="client">{{APP_NAME}}</span> vuole usare i tool su questo Android tramite <strong>termux-mcp</strong>.</p>
-    <ul class="scopes">
+    <div class="link rise d2" aria-hidden="true"><span>client</span><span class="wire"></span><span>questo android</span></div>
+    <h1 class="rise d3">Autorizza l'accesso<span class="cursor" aria-hidden="true"></span></h1>
+    <p class="lead rise d3"><span class="client">{{APP_NAME}}</span> vuole usare i tool su questo Android tramite <strong>termux-mcp</strong>. Ecco cosa potrà raggiungere davvero, secondo la configurazione attuale del server:</p>
+    <p class="section-label rise d4">Permessi effettivi</p>
+    <ul class="scopes rise d4">
 {{PERMISSION_ROWS}}
     </ul>
-    <div class="redirect-box">Dopo l'approvazione il codice verrà inviato a <strong>{{REDIRECT_HOST}}</strong>. Verifica che sia il servizio che ti aspetti: nome e logo sono dichiarati dal client e possono essere imitati.</div>
-    <p class="note">L'elenco qui sopra riflette la configurazione attuale del server. Dopo l'approvazione il client riceve un access token OAuth valido 24 ore.</p>
-    <form method="POST" action="/oauth/authorize">
+    <div class="redirect-box rise d5"><span class="tag">⚠ Verifica il destinatario</span>Dopo l'approvazione il codice verrà inviato a <strong>{{REDIRECT_HOST}}</strong>. Nome e logo sono dichiarati dal client e possono essere imitati: fidati dell'host, non dell'aspetto.</div>
+    <form method="POST" action="/oauth/authorize" class="rise d6">
       <input type="hidden" name="client_id" value="{{CLIENT_ID}}">
       <input type="hidden" name="redirect_uri" value="{{REDIRECT_URI}}">
       <input type="hidden" name="state" value="{{STATE}}">
@@ -91,17 +235,17 @@ code{font-size:.85em;color:#8ab4f8}
       <input type="hidden" name="code_challenge_method" value="{{CODE_CHALLENGE_METHOD}}">
       <input type="hidden" name="scope" value="{{SCOPE}}">
       <div class="token-box">
-        <div class="token-title"><label for="bearer_token">Bearer token</label> <span id="tok-req">{{TOKEN_LABEL}}</span></div>
+        <div class="token-title"><label for="bearer_token">Bearer token</label><span id="tok-req">{{TOKEN_LABEL}}</span></div>
         <p class="token-help" id="token-help">{{TOKEN_HELP}}</p>
-        <input class="token-input" id="bearer_token" type="password" name="bearer_token" placeholder="Incolla auth.token…" autocomplete="off" spellcheck="false" aria-describedby="token-help" {{TOKEN_ATTR}}>
+        <input class="token-input" id="bearer_token" type="password" name="bearer_token" placeholder="incolla auth.token…" autocomplete="off" spellcheck="false" aria-describedby="token-help" {{TOKEN_ATTR}}>
       </div>
       <div class="actions">
         <button class="deny" type="submit" name="decision" value="deny" formnovalidate>Nega</button>
-        <button class="approve" type="submit" name="decision" value="approve">Approva</button>
+        <button class="approve" type="submit" name="decision" value="approve">Approva →</button>
       </div>
     </form>
   </div>
-  <p class="foot">Richiesta da {{APP_NAME}} · token OAuth valido 24h</p>
+  <p class="foot">richiesta da {{APP_NAME}} · token oauth valido 24h · nessun dato lascia il dispositivo prima dell'approvazione</p>
 </div>
 </body></html>
 `
@@ -113,19 +257,30 @@ const landingHTML = `<!DOCTYPE html>
 <meta name="color-scheme" content="dark">
 <title>termux-mcp · OAuth</title>
 <style>
-body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:ui-sans-serif,system-ui,sans-serif;background:#0b0d12;color:#eef0f4;padding:1.5rem;background-image:radial-gradient(800px 400px at 20% 0%,rgba(76,141,255,.15),transparent 55%)}
-.card{max-width:26rem;background:#141820;border:1px solid #242a36;border-radius:18px;padding:1.5rem;box-shadow:0 20px 50px rgba(0,0,0,.4)}
-h1{font-size:1.25rem;margin:0 0 .75rem}
-p{color:#9aa3b2;line-height:1.55;margin:0 0 .75rem}
-code{color:#8ab4f8;font-size:.9em}
-.logo{width:2.25rem;height:2.25rem;border-radius:10px;margin-bottom:1rem;background:linear-gradient(145deg,#4c8dff,#6ee7b7);display:grid;place-items:center;color:#0b0d12;font-weight:800}
+:root{--bg:#0a0c0b;--panel:#101312;--line:#232a26;--text:#e8ece9;--muted:#98a29a;--phos:#7ee787;--amber:#e3b341;
+--mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:1.5rem;
+font-family:ui-sans-serif,system-ui,sans-serif;background:var(--bg);color:var(--text);
+background-image:radial-gradient(760px 420px at 85% -10%,rgba(126,231,135,.07),transparent 60%)}
+.card{max-width:26rem;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:1.5rem;
+box-shadow:0 24px 60px rgba(0,0,0,.5);animation:rise .5s ease both;position:relative}
+.card::before{content:"";position:absolute;top:-1px;left:-1px;width:14px;height:14px;
+border-top:2px solid var(--phos);border-left:2px solid var(--phos)}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.mark{font-family:var(--mono);color:var(--phos);font-weight:700;margin-bottom:1rem}
+.mark::before{content:"⌁ ";color:var(--amber)}
+h1{font-size:1.25rem;margin:0 0 .75rem;letter-spacing:-.02em}
+p{color:var(--muted);line-height:1.55;margin:0 0 .75rem;font-size:.92rem}
+code{font-family:var(--mono);color:var(--phos);font-size:.88em}
+@media (prefers-reduced-motion:reduce){*{animation:none !important}}
 </style></head><body>
 <div class="card">
-<div class="logo" aria-hidden="true">⌁</div>
-<h1>termux-mcp OAuth</h1>
+<div class="mark">termux-mcp</div>
+<h1>OAuth pronto</h1>
 <p>Dispositivo pronto per client OAuth 2.1 + PKCE (Grok, Claude, Composio, …).</p>
 <p>Discovery: <code>/.well-known/oauth-protected-resource</code></p>
-<p>I Bearer token statici (<code>auth.token</code>) restano validi insieme ai token OAuth.</p>
+<p>I bearer token statici (<code>auth.token</code>) restano validi insieme ai token OAuth. L'approvazione richiede sempre l'<code>auth.token</code> come prova di proprietà.</p>
 </div>
 </body></html>
 `
