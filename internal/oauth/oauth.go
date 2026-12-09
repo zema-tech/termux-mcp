@@ -54,6 +54,9 @@ type ConsentInfo struct {
 	Sensitive bool
 	Dangerous bool
 	Shell     bool
+	// FileRoots are the effective file roots after config defaults are
+	// applied (empty config means $HOME + /sdcard in the files module),
+	// never the raw config value.
 	FileRoots []string
 }
 
@@ -767,27 +770,38 @@ func validCodeChallenge(c string) bool {
 }
 
 func permissionRows(info ConsentInfo) string {
-	onOff := func(on bool) string {
-		if on {
-			return "attivi"
-		}
-		return "disattivati in config"
-	}
-	roots := "nessuna root configurata"
+	// FileRoots must carry the *effective* roots (see ConsentInfo): an empty
+	// config list means the files module falls back to $HOME + /sdcard, and
+	// the consent page must never claim "no roots" in that case.
+	roots := "root predefinite: cartella home e /sdcard"
 	if len(info.FileRoots) > 0 {
 		roots = "root: " + strings.Join(info.FileRoots, ", ")
 	}
-	row := func(icon, title, desc string) string {
-		return `      <li><span class="ico" aria-hidden="true">` + icon + `</span><div><strong>` +
-			html.EscapeString(title) + `</strong><span>` + html.EscapeString(desc) + `</span></div></li>`
+	type row struct {
+		title string
+		desc  string
+		on    bool
 	}
-	return strings.Join([]string{
-		row("📱", "Device tools", "Batteria, sensori, posizione, clipboard, info di sistema"),
-		row("📁", "Files", roots),
-		row("⌨", "Shell", "Comandi shell: "+onOff(info.Shell)),
-		row("🔐", "Tool sensitive", onOff(info.Sensitive)),
-		row("⚠️", "Tool dangerous", onOff(info.Dangerous)),
-	}, "\n")
+	rows := []row{
+		{"Device tools", "Batteria, sensori, posizione, clipboard, info di sistema", true},
+		{"Files", roots, info.Sensitive},
+		{"Shell", "Comandi shell con allowlist", info.Shell && info.Dangerous},
+		{"Tool sensitive", "SMS, contatti, media, file", info.Sensitive},
+		{"Tool dangerous", "UI automation, shell, azioni distruttive", info.Dangerous},
+	}
+	var b strings.Builder
+	for i, r := range rows {
+		pill, label := "off", "SPENTI"
+		if r.on {
+			pill, label = "on", "ATTIVI"
+		}
+		fmt.Fprintf(&b, "      <li><span class=\"idx\">%02d</span><div class=\"what\"><strong>%s</strong><span class=\"desc\">%s</span></div><span class=\"pill %s\">%s</span></li>",
+			i+1, html.EscapeString(r.title), html.EscapeString(r.desc), pill, label)
+		if i < len(rows)-1 {
+			b.WriteByte('\n')
+		}
+	}
+	return b.String()
 }
 
 func containsURI(list []string, u string) bool {
