@@ -3,12 +3,14 @@ package oauth
 // Consent and landing page HTML (inlined — no go:embed, works on all Go versions).
 //
 // Design: a Termux-flavoured authorization terminal, not a generic SaaS
-// card. Black on white (the repo logo, grayscaled, as hero), monospace micro-labels, square
-// corners with tick marks, a window chrome bar, numbered permission rows
-// with ON/OFF state pills, and CSS-only motion (staggered entrance, a
-// travelling pulse on the client→device connector, blinking cursor).
-// No JavaScript, no webfonts, no external assets except the client logo.
-// All animation is disabled under prefers-reduced-motion.
+// card. Black on white, official MCP icon as hero (inlined data-URI — no CDN),
+// monospace micro-labels, square corners with tick marks, a window chrome bar,
+// numbered permission rows with ON/OFF state pills, and CSS-only motion
+// (staggered entrance, travelling pulse on the client→device connector,
+// blinking cursor). Client name/logo and redirect host are injected at render
+// time from the OAuth request — never hard-coded to a single vendor.
+// No JavaScript, no webfonts. External assets only for the *client* logo URI
+// (declared by the OAuth client). Animation respects prefers-reduced-motion.
 
 const consentHTML = `<!DOCTYPE html>
 <html lang="it"><head>
@@ -58,12 +60,18 @@ body::before{
 .brand .mark{color:var(--phos);font-weight:700;letter-spacing:.02em}
 .brand .mark::before{content:"⌁ ";color:var(--amber)}
 .brand .ver{color:var(--faint)}
-.hero-logo{display:flex;flex-direction:column;align-items:center;gap:.35rem;margin-bottom:1rem;animation:rise .5s ease both}
-.hero-logo img{width:76px;height:76px;object-fit:contain;filter:grayscale(1) contrast(1.08);mix-blend-mode:multiply;animation:float 5s ease-in-out infinite}
+.hero-logo{display:flex;flex-direction:column;align-items:center;gap:.45rem;margin-bottom:1rem;animation:rise .5s ease both}
+.hero-logo .logo-badge{width:88px;height:88px;border-radius:18px;overflow:hidden;border:1.5px solid #111;background:#0a0a0a;box-shadow:6px 6px 0 #111;animation:float 5s ease-in-out infinite}
+.hero-logo .logo-badge img{width:100%;height:100%;object-fit:cover;display:block}
 @keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
 .hero-logo .wordmark{font-family:var(--mono);font-weight:800;font-size:1.05rem;letter-spacing:.06em;color:#0a0a0a}
 .hero-logo .wordmark::before{content:"⌁ "}
 .hero-logo .tagline{font-family:var(--mono);font-size:.64rem;letter-spacing:.22em;text-transform:uppercase;color:var(--faint)}
+@media (max-width:380px){
+  .card{padding:0 1rem 1.1rem}
+  .chrome{margin:0 -1rem 1rem;padding:.55rem 1rem}
+  .actions{flex-direction:column-reverse}
+}
 .card{
   position:relative;background:linear-gradient(180deg,var(--panel-2),var(--panel) 34%);
   border:1px solid var(--line);border-radius:6px;
@@ -216,7 +224,9 @@ code{font-family:var(--mono);font-size:.85em;color:var(--phos)}
 </head><body>
 <div class="shell">
   <div class="hero-logo">
-    <img src="https://i.postimg.cc/8fL4z7Gp/mcp-icon-3d.png" alt="Logo termux-mcp" width="76" height="76" referrerpolicy="no-referrer">
+    <div class="logo-badge">
+      <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI4OCIgaGVpZ2h0PSI4OCIgdmlld0JveD0iMCAwIDg4IDg4Ij48cmVjdCB3aWR0aD0iODgiIGhlaWdodD0iODgiIHJ4PSIxOCIgZmlsbD0iIzBhMGEwYSIvPjxwYXRoIGQ9Ik0yMCAyMiBMMjAgNjYgTDQyIDQ0IFoiIGZpbGw9IiNmZmYiLz48dGV4dCB4PSI0NiIgeT0iNTIiIGZvbnQtZmFtaWx5PSJ1aS1zZXJpZixHZW9yZ2lhLHNlcmlmIiBmb250LXNpemU9IjIwIiBmaWxsPSIjZmZmIj5tY3A8L3RleHQ+PHJlY3QgeD0iNDYiIHk9IjU2IiB3aWR0aD0iMjYiIGhlaWdodD0iNCIgcng9IjEiIGZpbGw9IiNmZmYiLz48L3N2Zz4=" alt="Logo termux-mcp" width="88" height="88">
+    </div>
     <span class="wordmark">termux-mcp</span>
     <span class="tagline">your device · your rules</span>
   </div>
@@ -233,7 +243,7 @@ code{font-family:var(--mono);font-size:.85em;color:var(--phos)}
     </div>
     <div class="link rise d2" aria-hidden="true"><span>client</span><span class="wire"></span><span>questo android</span></div>
     <h1 class="rise d3">Autorizza l'accesso<span class="cursor" aria-hidden="true"></span></h1>
-    <p class="lead rise d3"><span class="client">{{APP_NAME}}</span> vuole usare i tool su questo Android tramite <strong>termux-mcp</strong>. Ecco cosa potrà raggiungere davvero, secondo la configurazione attuale del server:</p>
+    <p class="lead rise d3"><span class="client">{{APP_NAME}}</span> vuole usare i tool su questo Android tramite <strong>termux-mcp</strong>. Qui sotto vedi cosa potrà raggiungere <em>secondo la config attuale</em> del server.</p>
     <p class="section-label rise d4">Permessi effettivi</p>
     <ul class="scopes rise d4">
 {{PERMISSION_ROWS}}
@@ -288,7 +298,7 @@ code{font-family:var(--mono);color:var(--phos);font-size:.88em}
 @media (prefers-reduced-motion:reduce){*{animation:none !important}}
 </style></head><body>
 <div class="card">
-<img src="https://i.postimg.cc/8fL4z7Gp/mcp-icon-3d.png" alt="Logo termux-mcp" width="64" height="64" referrerpolicy="no-referrer" style="display:block;margin:0 auto .6rem;filter:grayscale(1) contrast(1.08);mix-blend-mode:multiply">
+<div style="width:64px;height:64px;border-radius:14px;overflow:hidden;border:1.5px solid #111;background:#0a0a0a;box-shadow:4px 4px 0 #111;margin:0 auto .6rem"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI4OCIgaGVpZ2h0PSI4OCIgdmlld0JveD0iMCAwIDg4IDg4Ij48cmVjdCB3aWR0aD0iODgiIGhlaWdodD0iODgiIHJ4PSIxOCIgZmlsbD0iIzBhMGEwYSIvPjxwYXRoIGQ9Ik0yMCAyMiBMMjAgNjYgTDQyIDQ0IFoiIGZpbGw9IiNmZmYiLz48dGV4dCB4PSI0NiIgeT0iNTIiIGZvbnQtZmFtaWx5PSJ1aS1zZXJpZixHZW9yZ2lhLHNlcmlmIiBmb250LXNpemU9IjIwIiBmaWxsPSIjZmZmIj5tY3A8L3RleHQ+PHJlY3QgeD0iNDYiIHk9IjU2IiB3aWR0aD0iMjYiIGhlaWdodD0iNCIgcng9IjEiIGZpbGw9IiNmZmYiLz48L3N2Zz4=" alt="Logo termux-mcp" width="64" height="64" style="display:block;width:100%;height:100%;object-fit:cover"></div>
 <div class="mark" style="text-align:center">termux-mcp</div>
 <h1>OAuth pronto</h1>
 <p>Dispositivo pronto per client OAuth 2.1 + PKCE (Grok, Claude, Composio, …).</p>
