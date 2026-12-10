@@ -22,6 +22,7 @@ import (
 	"termux-mcp/internal/registry"
 	"termux-mcp/internal/security"
 	"termux-mcp/internal/tasks"
+	"termux-mcp/internal/tools/files"
 	"termux-mcp/internal/version"
 )
 
@@ -130,6 +131,7 @@ func RunHTTP(s *mcpgo.MCPServer, cfg *config.Config, mgr *tasks.Manager) error {
 		}
 		oauthSrv = oauth.New(cfg.Auth.PublicBase, store)
 		oauthSrv.SetStaticBearer(cfg.Auth.Token)
+		oauthSrv.SetConsentInfo(consentInfo(cfg))
 	}
 
 	mux := http.NewServeMux()
@@ -165,9 +167,13 @@ func RunHTTP(s *mcpgo.MCPServer, cfg *config.Config, mgr *tasks.Manager) error {
 	h = withLogging(h)
 
 	srv := &http.Server{
-		Addr:              cfg.HTTPAddr(),
-		Handler:           h,
+		Addr:    cfg.HTTPAddr(),
+		Handler: h,
+		// Slow-loris / idle-connection bounds. No WriteTimeout: MCP
+		// Streamable HTTP and /terminal/stream are long-lived responses.
 		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       120 * time.Second,
+		MaxHeaderBytes:    64 << 10,
 	}
 	slog.Info("http server listening", "addr", cfg.HTTPAddr(), "mcp", "stateless streamable-http")
 	if err := srv.ListenAndServe(); err != nil {
@@ -209,4 +215,16 @@ func withLogging(next http.Handler) http.Handler {
 		next.ServeHTTP(w, r)
 		slog.Info("http", "method", r.Method, "path", r.URL.Path, "remote", r.RemoteAddr, "ms", time.Since(start).Milliseconds())
 	})
+}
+
+// consentInfo builds the effective-permissions summary for the OAuth
+// consent page. FileRoots goes through files.Roots so an empty config list
+// shows the real defaults ($HOME + /sdcard), not "no roots".
+func consentInfo(cfg *config.Config) oauth.ConsentInfo {
+	return oauth.ConsentInfo{
+		Sensitive: cfg.Tools.EnableSensitive,
+		Dangerous: cfg.Tools.EnableDangerous,
+		Shell:     cfg.Exec.ShellAllowed,
+		FileRoots: files.Roots(&cfg.Tools),
+	}
 }

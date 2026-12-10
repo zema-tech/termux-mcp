@@ -44,6 +44,20 @@ type Server struct {
 	StaticBearer string
 	// StorePath is where registered clients are persisted (JSON). Empty disables persistence.
 	StorePath string
+	consent   ConsentInfo
+}
+
+// ConsentInfo describes what an approved client can actually reach under the
+// current server configuration, so the consent page shows real permissions
+// instead of a generic list.
+type ConsentInfo struct {
+	Sensitive bool
+	Dangerous bool
+	Shell     bool
+	// FileRoots are the effective file roots after config defaults are
+	// applied (empty config means $HOME + /sdcard in the files module),
+	// never the raw config value.
+	FileRoots []string
 }
 
 type client struct {
@@ -108,6 +122,13 @@ func New(publicBase, storePath string) *Server {
 func (s *Server) SetStaticBearer(token string) {
 	s.mu.Lock()
 	s.StaticBearer = token
+	s.mu.Unlock()
+}
+
+// SetConsentInfo records the effective permissions shown on the consent page.
+func (s *Server) SetConsentInfo(info ConsentInfo) {
+	s.mu.Lock()
+	s.consent = info
 	s.mu.Unlock()
 }
 
@@ -176,6 +197,10 @@ func (s *Server) saveClientsLocked() error {
 	if err := os.WriteFile(tmp, data, 0o600); err != nil {
 		return err
 	}
+	// WriteFile does not tighten permissions on a pre-existing tmp file.
+	if err := os.Chmod(tmp, 0o600); err != nil {
+		return err
+	}
 	return os.Rename(tmp, s.StorePath)
 }
 
@@ -183,17 +208,34 @@ func (s *Server) baseURL(r *http.Request) string {
 	if s.PublicBase != "" {
 		return s.PublicBase
 	}
+	// Forwarded headers come from the tunnel proxy, but on a direct LAN
+	// connection any client can send them: only accept well-formed values
+	// so metadata URLs cannot be poisoned with arbitrary schemes/hosts.
 	scheme := "https"
-	if p := r.Header.Get("X-Forwarded-Proto"); p != "" {
+	switch p := strings.ToLower(r.Header.Get("X-Forwarded-Proto")); p {
+	case "http", "https":
 		scheme = p
-	} else if r.TLS == nil {
-		scheme = "http"
+	default:
+		if r.TLS == nil {
+			scheme = "http"
+		}
 	}
 	host := r.Host
-	if fh := r.Header.Get("X-Forwarded-Host"); fh != "" {
+	if fh := r.Header.Get("X-Forwarded-Host"); validHost(fh) {
 		host = fh
 	}
+	if !validHost(host) {
+		host = "localhost"
+	}
 	return scheme + "://" + host
+}
+
+func validHost(h string) bool {
+	if h == "" || strings.ContainsAny(h, " /\\@") {
+		return false
+	}
+	u, err := url.Parse("//" + h)
+	return err == nil && u.Host == h
 }
 
 func (s *Server) resourceURL(r *http.Request) string {
@@ -273,22 +315,30 @@ func (s *Server) handleRegister(w http.ResponseWriter, r *http.Request) {
 		LogoURI      string   `json:"logo_uri"`
 		TokenAuth    string   `json:"token_endpoint_auth_method"`
 	}
+	// Registration is unauthenticated: cap the body well below the global
+	// limit so a single request cannot bloat the persisted client store.
+	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, `{"error":"invalid_request"}`, http.StatusBadRequest)
 		return
 	}
-	if len(req.RedirectURIs) == 0 {
+	if len(req.RedirectURIs) == 0 || len(req.RedirectURIs) > 5 {
 		http.Error(w, `{"error":"invalid_redirect_uri"}`, http.StatusBadRequest)
 		return
 	}
 	for _, u := range req.RedirectURIs {
-		if _, err := url.ParseRequestURI(u); err != nil {
+		if !validRedirectURI(u) {
 			http.Error(w, `{"error":"invalid_redirect_uri"}`, http.StatusBadRequest)
 			return
 		}
 	}
+	if len(req.ClientName) > 200 {
+		http.Error(w, `{"error":"invalid_client_name"}`, http.StatusBadRequest)
+		return
+	}
 	if req.LogoURI != "" {
-		if u, err := url.ParseRequestURI(req.LogoURI); err != nil || (u.Scheme != "https" && u.Scheme != "http") {
+		u, err := url.Parse(req.LogoURI)
+		if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || len(req.LogoURI) > 2048 {
 			http.Error(w, `{"error":"invalid_logo_uri"}`, http.StatusBadRequest)
 			return
 		}
@@ -376,6 +426,14 @@ func (s *Server) authorizeGET(w http.ResponseWriter, r *http.Request) {
 	if method == "" {
 		method = "S256"
 	}
+	if scope != "mcp" {
+		http.Error(w, "unsupported scope", http.StatusBadRequest)
+		return
+	}
+	if !validCodeChallenge(challenge) {
+		http.Error(w, "invalid code_challenge", http.StatusBadRequest)
+		return
+	}
 	s.mu.RLock()
 	c, ok := s.clients[clientID]
 	s.mu.RUnlock()
@@ -402,24 +460,36 @@ func (s *Server) authorizeGET(w http.ResponseWriter, r *http.Request) {
 	if c.LogoURI != "" {
 		logoBlock = fmt.Sprintf(`<img class="app-logo" src="%s" alt="" width="56" height="56" referrerpolicy="no-referrer">`, html.EscapeString(c.LogoURI))
 	}
-	tokenRequired := ""
 	s.mu.RLock()
 	staticSet := s.StaticBearer != ""
+	consent := s.consent
 	s.mu.RUnlock()
-	if staticSet {
-		tokenRequired = "required"
+	tokenLabel, tokenAttr := "obbligatorio", "required"
+	tokenHelp := "Incolla il valore di <code>auth.token</code> da <code>$PREFIX/var/lib/termux-mcp/config.yaml</code> <strong>senza</strong> prefisso <code>Bearer</code>. È la prova che sei il proprietario del dispositivo: senza, l'approvazione viene rifiutata."
+	if !staticSet {
+		tokenLabel, tokenAttr = "non configurato", "disabled"
+		tokenHelp = "<strong>Attenzione:</strong> sul server non è configurato nessun <code>auth.token</code>, quindi non c'è modo di verificare il proprietario e l'approvazione è disabilitata. Genera un token con <code>termux-mcp token new --write</code> e riprova."
 	}
+	redirectHost := redirectURI
+	if u, err := url.Parse(redirectURI); err == nil && u.Host != "" {
+		redirectHost = u.Host
+	}
+	setSecurityHeaders(w)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	page := strings.NewReplacer(
 		"{{LOGO_BLOCK}}", logoBlock,
 		"{{APP_NAME}}", html.EscapeString(name),
 		"{{CLIENT_ID}}", html.EscapeString(clientID),
 		"{{REDIRECT_URI}}", html.EscapeString(redirectURI),
+		"{{REDIRECT_HOST}}", html.EscapeString(redirectHost),
+		"{{PERMISSION_ROWS}}", permissionRows(consent),
 		"{{STATE}}", html.EscapeString(state),
 		"{{CODE_CHALLENGE}}", html.EscapeString(challenge),
 		"{{CODE_CHALLENGE_METHOD}}", html.EscapeString(method),
 		"{{SCOPE}}", html.EscapeString(scope),
-		"{{TOKEN_REQUIRED}}", tokenRequired,
+		"{{TOKEN_LABEL}}", tokenLabel,
+		"{{TOKEN_ATTR}}", tokenAttr,
+		"{{TOKEN_HELP}}", tokenHelp,
 	).Replace(consentHTML)
 	_, _ = io.WriteString(w, page)
 }
@@ -430,10 +500,19 @@ func (s *Server) authorizePOST(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Form.Get("decision") != "approve" {
+		// Only redirect to a URI registered for this client. Redirecting to
+		// an arbitrary form-supplied URI would make this endpoint an open
+		// redirector on the tunnel hostname.
 		ru := r.Form.Get("redirect_uri")
-		if ru != "" {
-			u, err := url.Parse(ru)
-			if err == nil {
+		s.mu.RLock()
+		c, ok := s.clients[r.Form.Get("client_id")]
+		var registered []string
+		if ok {
+			registered = append([]string{}, c.RedirectURIs...)
+		}
+		s.mu.RUnlock()
+		if ok && redirectURIAllowed(registered, ru) {
+			if u, err := url.Parse(ru); err == nil {
 				q := u.Query()
 				q.Set("error", "access_denied")
 				if st := r.Form.Get("state"); st != "" {
@@ -457,14 +536,33 @@ func (s *Server) authorizePOST(w http.ResponseWriter, r *http.Request) {
 		scope = "mcp"
 	}
 
+	if scope != "mcp" {
+		http.Error(w, "unsupported scope", http.StatusBadRequest)
+		return
+	}
+	if !validCodeChallenge(challenge) || (method != "" && method != "S256") {
+		http.Error(w, "invalid code_challenge", http.StatusBadRequest)
+		return
+	}
+	if method == "" {
+		method = "S256"
+	}
 	s.mu.RLock()
 	static := s.StaticBearer
 	s.mu.RUnlock()
+	if static == "" {
+		// Fail closed: without a static token there is no proof that the
+		// person approving owns the device, so anyone who can reach the
+		// consent page (e.g. through a tunnel) could approve themselves.
+		slog.Warn("oauth: approve rejected — no static bearer configured", "client_id", clientID)
+		http.Error(w, "approval disabled: no auth.token configured on the server (run: termux-mcp token new --write)", http.StatusServiceUnavailable)
+		return
+	}
 	pasted := strings.TrimSpace(r.Form.Get("bearer_token"))
 	if len(pasted) >= 7 && strings.EqualFold(pasted[:7], "Bearer ") {
 		pasted = strings.TrimSpace(pasted[7:])
 	}
-	if static != "" {
+	{
 		if pasted == "" {
 			slog.Warn("oauth: approve rejected — bearer required but empty", "client_id", clientID)
 			http.Error(w, "bearer token required: paste auth.token from config, then Approve", http.StatusUnauthorized)
@@ -566,7 +664,12 @@ func (s *Server) handleToken(w http.ResponseWriter, r *http.Request) {
 		writeOAuthError(w, "invalid_grant", "pkce verification failed", http.StatusBadRequest)
 		return
 	}
-	if c, ok := s.clients[clientID]; ok && c.Secret != "" {
+	c, clientOK := s.clients[clientID]
+	if !clientOK {
+		writeOAuthError(w, "invalid_client", "unknown client", http.StatusUnauthorized)
+		return
+	}
+	if c.Secret != "" {
 		if subtle.ConstantTimeCompare([]byte(r.Form.Get("client_secret")), []byte(c.Secret)) != 1 {
 			writeOAuthError(w, "invalid_client", "bad client_secret", http.StatusUnauthorized)
 			return
@@ -586,6 +689,7 @@ func (s *Server) handleToken(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleConsentPage(w http.ResponseWriter, r *http.Request) {
+	setSecurityHeaders(w)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	fmt.Fprint(w, landingHTML)
 }
@@ -598,6 +702,8 @@ func (s *Server) WWWAuthenticate(r *http.Request) string {
 
 func writeJSON(w http.ResponseWriter, v any) {
 	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
 	_ = json.NewEncoder(w).Encode(v)
 }
 
@@ -610,9 +716,92 @@ func writeOAuthError(w http.ResponseWriter, code, desc string, status int) {
 func randomToken(nBytes int) string {
 	b := make([]byte, nBytes)
 	if _, err := rand.Read(b); err != nil {
-		return ""
+		// An empty client_id/code/token would be far worse than crashing:
+		// crypto/rand failure means the platform RNG is broken.
+		panic("oauth: crypto/rand failed: " + err.Error())
 	}
 	return hex.EncodeToString(b)
+}
+
+// setSecurityHeaders hardens the HTML consent/landing pages: no framing
+// (clickjacking), no scripts, no caching of a page that carries PKCE state.
+func setSecurityHeaders(w http.ResponseWriter) {
+	h := w.Header()
+	h.Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src https:; base-uri 'none'; frame-ancestors 'none'")
+	h.Set("X-Frame-Options", "DENY")
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Referrer-Policy", "no-referrer")
+	h.Set("Cache-Control", "no-store")
+}
+
+// validRedirectURI accepts https URIs and http loopback URIs (local MCP
+// clients), without fragments or embedded credentials.
+func validRedirectURI(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" || u.Fragment != "" || u.User != nil {
+		return false
+	}
+	switch u.Scheme {
+	case "https":
+		return true
+	case "http":
+		host := u.Hostname()
+		return host == "localhost" || host == "127.0.0.1" || host == "::1"
+	default:
+		return false
+	}
+}
+
+// validCodeChallenge checks the RFC 7636 shape of a PKCE S256 challenge:
+// 43-128 unreserved/base64url characters.
+func validCodeChallenge(c string) bool {
+	if len(c) < 43 || len(c) > 128 {
+		return false
+	}
+	for _, r := range c {
+		switch {
+		case r >= 'A' && r <= 'Z', r >= 'a' && r <= 'z', r >= '0' && r <= '9':
+		case r == '-' || r == '.' || r == '_' || r == '~':
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+func permissionRows(info ConsentInfo) string {
+	// FileRoots must carry the *effective* roots (see ConsentInfo): an empty
+	// config list means the files module falls back to $HOME + /sdcard, and
+	// the consent page must never claim "no roots" in that case.
+	roots := "root predefinite: cartella home e /sdcard"
+	if len(info.FileRoots) > 0 {
+		roots = "root: " + strings.Join(info.FileRoots, ", ")
+	}
+	type row struct {
+		title string
+		desc  string
+		on    bool
+	}
+	rows := []row{
+		{"Device tools", "Batteria, sensori, posizione, clipboard, info di sistema", true},
+		{"Files", roots, info.Sensitive},
+		{"Shell", "Comandi shell con allowlist", info.Shell && info.Dangerous},
+		{"Tool sensitive", "SMS, contatti, media, file", info.Sensitive},
+		{"Tool dangerous", "UI automation, shell, azioni distruttive", info.Dangerous},
+	}
+	var b strings.Builder
+	for i, r := range rows {
+		pill, label := "off", "SPENTI"
+		if r.on {
+			pill, label = "on", "ATTIVI"
+		}
+		fmt.Fprintf(&b, "      <li><span class=\"idx\">%02d</span><div class=\"what\"><strong>%s</strong><span class=\"desc\">%s</span></div><span class=\"pill %s\">%s</span></li>",
+			i+1, html.EscapeString(r.title), html.EscapeString(r.desc), pill, label)
+		if i < len(rows)-1 {
+			b.WriteByte('\n')
+		}
+	}
+	return b.String()
 }
 
 func containsURI(list []string, u string) bool {
@@ -642,7 +831,7 @@ func verifyPKCE(verifier, challenge, method string) bool {
 	if method == "" || method == "S256" {
 		h := sha256.Sum256([]byte(verifier))
 		calc := base64.RawURLEncoding.EncodeToString(h[:])
-		return calc == challenge
+		return subtle.ConstantTimeCompare([]byte(calc), []byte(challenge)) == 1
 	}
 	return false
 }

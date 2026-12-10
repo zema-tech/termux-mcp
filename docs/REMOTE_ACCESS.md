@@ -38,9 +38,10 @@ termux-mcp serve http &
 termux-mcp tunnel start                    # prints https://xxx.trycloudflare.com
 ```
 
-`termux-mcp tunnel start` refuses to run unless either:
-- `auth.token` is set **and** `auth.require: true`, or
-- `auth.oauth: true` (clients complete OAuth on the public URL).
+`termux-mcp tunnel start` refuses to run unless `auth.token` is set **and**
+either `auth.require: true` or `auth.oauth: true`. The token is always
+required: on the OAuth consent page it is the proof that the person
+approving owns the device, so OAuth without a token cannot approve anyone.
 
 It also performs a preflight TCP probe against the configured
 `server.bind`/`server.port` (wildcard binds are probed on `127.0.0.1`). If no
@@ -81,7 +82,7 @@ The client will:
 1. Discover `/.well-known/oauth-protected-resource`
 2. Read AS metadata from `/.well-known/oauth-authorization-server`
 3. Register via `POST /oauth/register`
-4. Open `/oauth/authorize` → **Approve** on the tablet consent page
+4. Open `/oauth/authorize` → paste `auth.token` and **Approva** on the consent page (check the redirect host shown there is really your client)
 5. Exchange the code at `/oauth/token` (PKCE S256)
 6. Call `/mcp` with `Authorization: Bearer <access_token>`
 

@@ -23,7 +23,7 @@
 #   3. Clones the repo if needed (TERMUX_MCP_REPO)
 #   4. Installs $PREFIX/bin/termux-mcp (release binary, or build from source)
 #   5. Creates config.yaml from the example when missing
-#   6. Generates and persists an auth token (printed once)
+#   6. Generates and persists an auth token (never printed)
 #   7. Registers supervised service + Termux:Boot when available
 #
 # Env knobs:
@@ -94,7 +94,9 @@ else
   if [ -n "${TERMUX_MCP_REPO:-}" ]; then
     REPO_URL="$TERMUX_MCP_REPO"
   elif [ -d "$HOME/termux-mcp/.git" ]; then
-    log "Using existing clone at $HOME/termux-mcp"
+    log "Updating existing clone at $HOME/termux-mcp"
+    git -C "$HOME/termux-mcp" pull --ff-only \
+      || warn "git pull failed (local changes?) — continuing with the existing checkout"
     REPO_DIR="$HOME/termux-mcp"
   else
     REPO_URL="https://github.com/zema-tech/termux-mcp.git"
@@ -125,9 +127,15 @@ install_prebuilt() {
   [ "${TERMUX_MCP_SOURCE:-no}" = "yes" ] && return 1
   command -v curl >/dev/null 2>&1 || return 1
 
-  local arch slug tag url
+  local arch slug tag url asset sums want got
   arch="$(arch_of)"
   [ -n "$arch" ] || return 1
+  # Releases only ship an android/arm64 binary (see release.yml); other
+  # architectures build from source on-device.
+  if [ "$arch" != "arm64" ]; then
+    log "No prebuilt binary for $arch — building from source"
+    return 1
+  fi
 
   slug=""
   if [ -n "${TERMUX_MCP_REPO:-}" ]; then
@@ -147,17 +155,29 @@ install_prebuilt() {
   fi
   [ -n "$tag" ] || return 1
 
-  url="https://github.com/$slug/releases/download/$tag/termux-mcp-$tag-android-$arch"
+  asset="termux-mcp-$tag-android-$arch"
+  url="https://github.com/$slug/releases/download/$tag/$asset"
   log "Downloading prebuilt $tag ($arch) ..."
-  if curl -fsSL --max-time 120 -o "$PREFIX/bin/termux-mcp.new" "$url"; then
-    chmod +x "$PREFIX/bin/termux-mcp.new"
-    mv "$PREFIX/bin/termux-mcp.new" "$PREFIX/bin/termux-mcp"
-    log "Installed: $("$PREFIX/bin/termux-mcp" version)"
-    return 0
+  if ! curl -fsSL --max-time 120 -o "$PREFIX/bin/termux-mcp.new" "$url"; then
+    rm -f "$PREFIX/bin/termux-mcp.new"
+    warn "Prebuilt download failed; falling back to source build"
+    return 1
   fi
-  rm -f "$PREFIX/bin/termux-mcp.new"
-  warn "Prebuilt download failed; falling back to source build"
-  return 1
+  # Verify SHA-256 against the release checksums before installing.
+  # A missing/mismatching checksum means: do not run this binary.
+  sums="$(curl -fsSL --max-time 30 "https://github.com/$slug/releases/download/$tag/checksums.txt" 2>/dev/null || true)"
+  want="$(printf '%s\n' "$sums" | awk -v a="$asset" '$2 == a || $2 == "*" a {print $1}' | head -1)"
+  got="$(sha256sum "$PREFIX/bin/termux-mcp.new" 2>/dev/null | awk '{print $1}')"
+  if [ -z "$want" ] || [ -z "$got" ] || [ "$want" != "$got" ]; then
+    rm -f "$PREFIX/bin/termux-mcp.new"
+    warn "Checksum verification failed for $asset — falling back to source build"
+    return 1
+  fi
+  log "Checksum verified (SHA-256)"
+  chmod +x "$PREFIX/bin/termux-mcp.new"
+  mv "$PREFIX/bin/termux-mcp.new" "$PREFIX/bin/termux-mcp"
+  log "Installed: $("$PREFIX/bin/termux-mcp" version)"
+  return 0
 }
 
 build_from_source() {
@@ -166,7 +186,7 @@ build_from_source() {
     pkg install -y golang || die "pkg install golang failed"
   fi
   log "Building termux-mcp from source ..."
-  go mod tidy
+  # No `go mod tidy` here: installing must not mutate the checkout.
   VERSION="$(git describe --tags --always --dirty 2>/dev/null || echo dev)"
   GOOS=android go build -trimpath -ldflags="-s -w -X termux-mcp/internal/version.Version=$VERSION" \
     -o "$PREFIX/bin/termux-mcp" ./cmd/termux-mcp
@@ -194,22 +214,36 @@ if grep -Eq '^[[:space:]]*token:[[:space:]]*"?[[:xdigit:]]' "$CONFIG"; then
   log "Auth token already set in config"
 else
   log "Generating auth token ..."
-  if "$PREFIX/bin/termux-mcp" token new --write --config "$CONFIG" >/tmp/tmcp-token.out 2>&1; then
-    log "Token written to config (shown once below)"
-    cat /tmp/tmcp-token.out || true
+  if token_out="$("$PREFIX/bin/termux-mcp" token new --write --config "$CONFIG" 2>&1)"; then
+    log "Token written to $CONFIG (not printed; read it from the config if a client needs it)"
   else
     warn "token generation failed — run: termux-mcp token new --write"
-    cat /tmp/tmcp-token.out 2>/dev/null || true
+    printf '%s\n' "$token_out" >&2
   fi
-  rm -f /tmp/tmcp-token.out
 fi
 
 # --- 7. Service / boot (best-effort) ----------------------------------------
+# Registers (but does not start) a termux-services service and a
+# Termux:Boot entry. Opt out with TERMUX_MCP_SERVICE=no / TERMUX_MCP_BOOT=no.
 if [ "${TERMUX_MCP_SERVICE:-yes}" = "yes" ] && command -v sv >/dev/null 2>&1; then
-  log "termux-services detected — see docs for supervised run"
+  SVC_DIR="$PREFIX/var/service/termux-mcp"
+  mkdir -p "$SVC_DIR/log"
+  cat > "$SVC_DIR/run" <<EOF
+#!/data/data/com.termux/files/usr/bin/sh
+exec termux-mcp serve http --config "$CONFIG" 2>&1
+EOF
+  mkdir -p "$PREFIX/var/log/termux-mcp"
+  cat > "$SVC_DIR/log/run" <<EOF
+#!/data/data/com.termux/files/usr/bin/sh
+exec svlogger "$PREFIX/var/log/termux-mcp"
+EOF
+  chmod +x "$SVC_DIR/run" "$SVC_DIR/log/run"
+  log "termux-services service registered (start it with: sv up termux-mcp)"
 fi
 if [ "${TERMUX_MCP_BOOT:-yes}" = "yes" ] && [ -d "$HOME/.termux/boot" ]; then
-  log "Termux:Boot directory present — optional boot entry can be added manually"
+  cp "$REPO_DIR/scripts/boot.sh" "$HOME/.termux/boot/start-mcp.sh"
+  chmod +x "$HOME/.termux/boot/start-mcp.sh"
+  log "Termux:Boot entry installed (~/.termux/boot/start-mcp.sh)"
 fi
 
 log "Done. Try: termux-mcp doctor && termux-mcp serve stdio"

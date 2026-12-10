@@ -22,3 +22,6 @@ coverage.out
 
 # OS
 .DS_Store
+
+# Local browser-automation snapshots
+.playwright-mcp/

@@ -2,6 +2,8 @@ package main
 
 import (
 	"net"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -119,5 +121,68 @@ func TestProbeTunnelTargetWildcard(t *testing.T) {
 func TestProbeTunnelTargetBadAddr(t *testing.T) {
 	if err := probeTunnelTarget("not-an-address"); err == nil {
 		t.Fatal("probeTunnelTarget(garbage) = nil, want error")
+	}
+}
+
+func TestPersistTokenPreservesCommentsAndTightensPerms(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.yaml")
+	original := "# my precious comment\nserver:\n  mode: http # keep me\nauth:\n  oauth: true\n"
+	if err := os.WriteFile(path, []byte(original), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := persistToken(path, "abc123"); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"# my precious comment", "# keep me", `token: "abc123"`, "oauth: true"} {
+		if !strings.Contains(string(data), want) {
+			t.Fatalf("config missing %q:\n%s", want, data)
+		}
+	}
+	fi, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fi.Mode().Perm() != 0o600 {
+		t.Fatalf("perms = %o, want 600", fi.Mode().Perm())
+	}
+	// Rotating again replaces in place, still one token line.
+	if err := persistToken(path, "def456"); err != nil {
+		t.Fatal(err)
+	}
+	data, _ = os.ReadFile(path)
+	if strings.Count(string(data), "token:") != 1 || !strings.Contains(string(data), "def456") {
+		t.Fatalf("rotation did not replace token:\n%s", data)
+	}
+}
+
+func TestPersistTokenCreatesFreshConfig(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "sub", "config.yaml")
+	if err := persistToken(path, "tok"); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), `token: "tok"`) {
+		t.Fatalf("fresh config missing token:\n%s", data)
+	}
+}
+
+func TestChecksumFor(t *testing.T) {
+	content := "abc123  termux-mcp-v1-android-arm64\ndef456 *other-file\n"
+	if got := checksumFor(content, "termux-mcp-v1-android-arm64"); got != "abc123" {
+		t.Fatalf("got %q", got)
+	}
+	if got := checksumFor(content, "other-file"); got != "def456" {
+		t.Fatalf("got %q", got)
+	}
+	if got := checksumFor(content, "missing"); got != "" {
+		t.Fatalf("got %q, want empty", got)
 	}
 }
