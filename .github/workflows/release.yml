@@ -13,7 +13,6 @@ on:
   push:
     tags:
       - 'v*'
-  workflow_dispatch: # allow manual trigger for testing
 
 permissions:
   contents: write # needed to create releases
@@ -57,6 +56,10 @@ jobs:
             -ldflags="-s -w -X termux-mcp/internal/version.Version=${GITHUB_REF_NAME}" \
             -o "dist/${name}" ./cmd/termux-mcp
           ls -la dist/
+          # checksums.txt is verified by `termux-mcp update` and install.sh
+          # before the downloaded binary is installed.
+          (cd dist && sha256sum termux-mcp-* > checksums.txt)
+          cat dist/checksums.txt
 
       - name: Create GitHub release
         env:
