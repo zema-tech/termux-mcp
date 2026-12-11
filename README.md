@@ -243,6 +243,7 @@ termux-mcp tunnel start
 | Command | What it does |
 |---|---|
 | `termux-mcp doctor` | Checks configuration, Termux commands and storage access. |
+| `termux-mcp install` | Set up config, auth token, service and boot entry (idempotent). |
 | `termux-mcp status` | Config, auth, permission tiers and enabled tool counts at a glance. |
 | `termux-mcp tools [--enabled]` | List tools grouped by module, with tier and disabled state. |
 | `termux-mcp config [path\|show]` | Show the config file location or the sanitized config (secrets redacted). |
@@ -253,7 +254,7 @@ termux-mcp tunnel start
 | `termux-mcp token new --write` | Generates and saves a token to the configuration. |
 | `termux-mcp token rotate` | Rotates the configured token. |
 | `termux-mcp tunnel start` | Starts a Cloudflare quick tunnel after preflight checks. |
-| `termux-mcp update` | Installs the latest available release. |
+| `termux-mcp update [--check]` | Installs the latest release (checksum-verified); `--check` only reports. `upgrade` is an alias. |
 | `tmcp-install` / `tmcp-stdio` / … | Optional shell aliases from §② above. |
 
 Use `--config PATH` with supported commands to select another configuration file.
