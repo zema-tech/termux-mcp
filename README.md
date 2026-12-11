@@ -7,6 +7,16 @@
 
 <img src="assets/img-u7536672795719625706-1-ah-davvero-per-prima-cosa-le-linee-bianche-da-te-c-a-le-lui-ia-a-aggiungi%20(2).jpg" alt="TERMUX MCP — connect your Android terminal to your AI agent" width="100%">
 
+```text
+████████╗███████╗██████╗ ███╗   ███╗██╗   ██╗██╗  ██╗
+╚══██╔══╝██╔════╝██╔══██╗████╗ ████║██║   ██║╚██╗██╔╝
+   ██║   █████╗  ██████╔╝██╔████╔██║██║   ██║ ╚███╔╝
+   ██║   ██╔══╝  ██╔══██╗██║╚██╔╝██║██║   ██║ ██╔██╗
+   ██║   ███████╗██║  ██║██║ ╚═╝ ██║╚██████╔╝██╔╝ ██╗
+   ╚═╝   ╚══════╝╚═╝  ╚═╝╚═╝     ╚═╝ ╚═════╝ ╚═╝  ╚═╝
+                     ──  𝐌 𝐂 𝐏  ──
+```
+
 # ⌁ termux-mcp
 
 ### Your Android device. Your AI agent. One MCP connection.
