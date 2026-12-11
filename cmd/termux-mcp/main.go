@@ -49,6 +49,16 @@ func main() {
 		return
 	}
 	switch os.Args[1] {
+	case "help", "--help", "-h":
+		printHelp()
+	case "status":
+		runStatus(os.Args[2:])
+	case "tools":
+		runTools(os.Args[2:])
+	case "config":
+		runConfig(os.Args[2:])
+	case "completion":
+		runCompletion(os.Args[2:])
 	case "serve":
 		mode := "stdio"
 		rest := os.Args[2:]
@@ -128,22 +138,15 @@ func printBanner() {
 	if fi, err := os.Stderr.Stat(); err != nil || fi.Mode()&os.ModeCharDevice == 0 {
 		return
 	}
-	fmt.Fprint(os.Stderr, banner)
+	if os.Getenv("NO_COLOR") == "" {
+		fmt.Fprint(os.Stderr, "\033[1;32m"+banner+"\033[0m")
+	} else {
+		fmt.Fprint(os.Stderr, banner)
+	}
 }
 
 func usage() {
-	printBanner()
-	fmt.Fprintln(os.Stderr, `termux-mcp - MCP server for Termux
-
-Usage:
-  termux-mcp serve stdio [--config PATH]   local stdio mode (default)
-  termux-mcp serve http  [--config PATH]   Streamable HTTP mode
-  termux-mcp token new [--write]           generate a bearer token
-  termux-mcp token rotate                  rotate token in config
-  termux-mcp tunnel start [--provider cloudflared]
-  termux-mcp doctor                        environment diagnostics
-  termux-mcp update [--version vX.Y.Z]    install a released version
-  termux-mcp version`)
+	printHelp()
 	os.Exit(2)
 }
 
@@ -273,11 +276,11 @@ func runDoctor(cfgPath string) {
 	} else {
 		san := cfg.Sanitized()
 		out, _ := yaml.Marshal(san)
-		fmt.Println("=== config ===")
+		section("Config")
 		fmt.Println(string(out))
 	}
 
-	fmt.Println("=== commands ===")
+	section("Termux commands")
 	for _, c := range []string{
 		"termux-battery-status", "termux-brightness", "termux-volume",
 		"termux-clipboard-get", "termux-clipboard-set", "termux-sms-list",
@@ -291,18 +294,15 @@ func runDoctor(cfgPath string) {
 		"termux-vibrate", "termux-flashlight", "termux-wake-lock",
 		"termux-open-url", "input", "screencap", "uiautomator", "cloudflared",
 	} {
-		status := "missing"
-		if exec.CommandExists(c) {
-			status = "ok"
-		}
-		fmt.Printf("  %-30s %s\n", c, status)
+		ok := exec.CommandExists(c)
+		fmt.Printf("  %s %-30s\n", checkMark(ok), c)
 	}
 
-	fmt.Println("=== storage ===")
+	section("Storage")
 	if fi, err := os.Stat("/sdcard"); err == nil && fi.IsDir() {
-		fmt.Println("  /sdcard accessible: yes")
+		fmt.Printf("  %s /sdcard accessible\n", checkMark(true))
 	} else {
-		fmt.Println("  /sdcard accessible: no (run: termux-setup-storage)")
+		fmt.Printf("  %s /sdcard not accessible %s\n", checkMark(false), dim("(run: termux-setup-storage)"))
 	}
 }
 
