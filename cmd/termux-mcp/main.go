@@ -107,7 +107,32 @@ func main() {
 	}
 }
 
+// banner is the launch splash, Claude Code-style: TERMUX big in block
+// letters, MCP small in serif underneath. It is printed to stderr only,
+// and only when stderr is a terminal, so stdio MCP traffic on stdout and
+// piped/logged output stay clean. Opt out with TERMUX_MCP_NO_BANNER=1.
+const banner = `
+████████╗███████╗██████╗ ███╗   ███╗██╗   ██╗██╗  ██╗
+╚══██╔══╝██╔════╝██╔══██╗████╗ ████║██║   ██║╚██╗██╔╝
+   ██║   █████╗  ██████╔╝██╔████╔██║██║   ██║ ╚███╔╝
+   ██║   ██╔══╝  ██╔══██╗██║╚██╔╝██║██║   ██║ ██╔██╗
+   ██║   ███████╗██║  ██║██║ ╚═╝ ██║╚██████╔╝██╔╝ ██╗
+   ╚═╝   ╚══════╝╚═╝  ╚═╝╚═╝     ╚═╝ ╚═════╝ ╚═╝  ╚═╝
+                     ──  𝐌 𝐂 𝐏  ──
+`
+
+func printBanner() {
+	if os.Getenv("TERMUX_MCP_NO_BANNER") != "" {
+		return
+	}
+	if fi, err := os.Stderr.Stat(); err != nil || fi.Mode()&os.ModeCharDevice == 0 {
+		return
+	}
+	fmt.Fprint(os.Stderr, banner)
+}
+
 func usage() {
+	printBanner()
 	fmt.Fprintln(os.Stderr, `termux-mcp - MCP server for Termux
 
 Usage:
@@ -205,6 +230,7 @@ type serverContext struct {
 }
 
 func runServe(mode, cfgPath string) {
+	printBanner()
 	sc, err := buildServer(mode, cfgPath)
 	if err != nil {
 		log.Fatalf("startup: %v", err)
@@ -240,6 +266,7 @@ func runToken(write bool, cfgPath string) {
 }
 
 func runDoctor(cfgPath string) {
+	printBanner()
 	cfg, err := config.Load(cfgPath)
 	if err != nil {
 		log.Printf("config: %v", err)
