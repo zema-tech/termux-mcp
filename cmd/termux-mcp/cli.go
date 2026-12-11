@@ -80,9 +80,11 @@ func printHelp() {
 	fmt.Println("  config [path|show]     config file location / sanitized config")
 	fmt.Println("  doctor                 environment diagnostics")
 	section("Manage")
+	fmt.Println("  install                set up config, token, service and boot entry")
 	fmt.Println("  token new [--write]    generate a bearer token")
 	fmt.Println("  token rotate           rotate the token in config")
-	fmt.Println("  update [--version V]   install a released version (checksum-verified)")
+	fmt.Println("  update [--check]       update to the latest release (checksum-verified)")
+	fmt.Println("  upgrade                alias for update")
 	fmt.Println("  completion <shell>     bash | zsh | fish completion script")
 	fmt.Println("  version                print version")
 	fmt.Printf("\n%s\n", dim("Global: --config PATH on serve/doctor/status/tools/config · TERMUX_MCP_NO_BANNER=1 hides the banner · NO_COLOR disables colors"))
@@ -241,7 +243,7 @@ func runCompletion(args []string) {
 	if len(args) > 0 {
 		shell = args[0]
 	}
-	cmds := "serve tunnel status tools config doctor token update completion version help"
+	cmds := "serve tunnel install status tools config doctor token update upgrade completion version help"
 	switch shell {
 	case "bash":
 		fmt.Printf("complete -W %q termux-mcp\n", cmds)
