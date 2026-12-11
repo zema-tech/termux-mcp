@@ -243,6 +243,11 @@ termux-mcp tunnel start
 | Command | What it does |
 |---|---|
 | `termux-mcp doctor` | Checks configuration, Termux commands and storage access. |
+| `termux-mcp status` | Config, auth, permission tiers and enabled tool counts at a glance. |
+| `termux-mcp tools [--enabled]` | List tools grouped by module, with tier and disabled state. |
+| `termux-mcp config [path\|show]` | Show the config file location or the sanitized config (secrets redacted). |
+| `termux-mcp completion <shell>` | Print a bash/zsh/fish completion script. |
+| `termux-mcp help` | Full command list. |
 | `termux-mcp version` | Prints the installed version. |
 | `termux-mcp token new` | Generates a bearer token. |
 | `termux-mcp token new --write` | Generates and saves a token to the configuration. |
