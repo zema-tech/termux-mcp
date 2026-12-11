@@ -51,6 +51,8 @@ func main() {
 	switch os.Args[1] {
 	case "help", "--help", "-h":
 		printHelp()
+	case "install":
+		runInstall(os.Args[2:])
 	case "status":
 		runStatus(os.Args[2:])
 	case "tools":
@@ -74,11 +76,18 @@ func main() {
 	case "version":
 		fmt.Printf("%s %s\n", vpkg.Name, vpkg.Version)
 
-	case "update":
+	case "update", "upgrade":
 		fs := flag.NewFlagSet("update", flag.ExitOnError)
 		version := fs.String("version", envOr("TERMUX_MCP_VERSION", ""), "release version to install")
+		check := fs.Bool("check", false, "only check whether a newer release exists")
 		_ = fs.Parse(os.Args[2:])
-		if err := runUpdate(*version); err != nil {
+		var err error
+		if *check {
+			err = runUpdateCheck()
+		} else {
+			err = runUpdate(*version)
+		}
+		if err != nil {
 			log.Fatalf("update: %v", err)
 		}
 
